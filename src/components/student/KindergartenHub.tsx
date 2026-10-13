@@ -63,7 +63,7 @@ const PHONICS_CARDS_A_TO_Z: PhonicsCard[] = [
   { letter: 'W', name: 'Whale', emoji: '🐳', sound: 'W says wuh for Wonderful Whale! Big ocean spout!', phoneme: '/w/ /w/', mouthGuide: 'Make a little tight circle with your lips then open!', onomatopoeia: 'OCEAN SPOUT!', soundFxKey: 'boing', color: 'text-sky-700', borderCol: 'border-sky-600', bgGrad: 'from-sky-100 to-cyan-100 dark:from-sky-950/60 dark:to-cyan-950/60' },
   { letter: 'X', name: 'Fox', emoji: '🦊', sound: 'X says ks for Clever Fox! Tip toe tip toe quiet!', phoneme: '/ks/ /ks/', mouthGuide: 'Say a little k sound followed by a soft s sound!', onomatopoeia: 'TIP TOE!', soundFxKey: 'boing', color: 'text-amber-700', borderCol: 'border-amber-600', bgGrad: 'from-amber-100 to-orange-100 dark:from-amber-950/60 dark:to-orange-950/60' },
   { letter: 'Y', name: 'Yak', emoji: '🐂', sound: 'Y says yuh for Yummy Yak! Strong stomp on mountain!', phoneme: '/j/ /j/', mouthGuide: 'Smile wide and raise the middle of your tongue!', onomatopoeia: 'STOMP STOMP!', soundFxKey: 'boing', color: 'text-stone-700', borderCol: 'border-stone-600', bgGrad: 'from-stone-100 to-amber-100 dark:from-stone-900 dark:to-amber-950/60' },
-  { letter: 'Z', name: 'Zebra', emoji: 'ZB', sound: 'Z says zzz for Zippy Zebra! Gallop with zigzag stripes!', phoneme: '/z/ /z/', mouthGuide: 'Buzz your voice with teeth close together like a bee!', onomatopoeia: 'ZIG ZAG GALLOP!', soundFxKey: 'boing', color: 'text-slate-800', borderCol: 'border-slate-700', bgGrad: 'from-slate-100 to-zinc-200 dark:from-slate-900 dark:to-zinc-800' },
+  { letter: 'Z', name: 'Zebra', emoji: '🦓', sound: 'Z says zzz for Zippy Zebra! Gallop with zigzag stripes!', phoneme: '/z/ /z/', mouthGuide: 'Buzz your voice with teeth close together like a bee!', onomatopoeia: 'ZIG ZAG GALLOP!', soundFxKey: 'boing', color: 'text-slate-800', borderCol: 'border-slate-700', bgGrad: 'from-slate-100 to-zinc-200 dark:from-slate-900 dark:to-zinc-800' },
 ];
 
 const SHAPE_PALETTE = [
@@ -172,6 +172,8 @@ export const KindergartenHub: React.FC = () => {
   // Continuous Reading: One-by-One A to Z Tour
   const startContinuousReadingTour = async (startIndex = 0) => {
     sounds.playStarChime();
+    setQuizMode(false);
+    setQuizTarget(null);
     setIsTourRunning(true);
     isCancelledRef.current = false;
     setActiveFilter('all');
@@ -233,6 +235,7 @@ export const KindergartenHub: React.FC = () => {
   const toggleQuizMode = () => {
     sounds.playPop();
     if (!quizMode) {
+      stopAutoTour();
       setQuizMode(true);
       startNewQuizRound();
     } else {
@@ -596,8 +599,8 @@ export const KindergartenHub: React.FC = () => {
                 onClick={() => handleCardTap(card, originalIndex)}
                 className={`p-3.5 sm:p-4 rounded-[26px] bg-gradient-to-b ${card.bgGrad} border-3 ${card.borderCol} flex flex-col items-center text-center shadow-md transition-all cursor-pointer group relative overflow-hidden ${
                   isCurrentlyActive
-                    ? 'scale-115 ring-4 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900 shadow-2xl z-20 animate-bounce'
-                    : 'hover:scale-110 hover:-translate-y-1 hover:rotate-2 active:scale-95'
+                    ? 'ring-4 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900 shadow-xl z-20 bg-amber-200/50 dark:bg-amber-950/80 font-black'
+                    : 'hover:border-amber-400 active:scale-95'
                 }`}
               >
                 {isCurrentlyActive && (
@@ -606,7 +609,7 @@ export const KindergartenHub: React.FC = () => {
                   </span>
                 )}
 
-                <span className="text-4xl sm:text-5xl mb-1 filter drop-shadow-md group-hover:scale-125 transition-transform">
+                <span className={`text-4xl sm:text-5xl mb-1 filter drop-shadow-md transition-transform ${isCurrentlyActive ? 'scale-110 animate-pulse' : 'group-hover:scale-110'}`}>
                   {card.emoji}
                 </span>
                 <span className={`text-xl sm:text-2xl font-black font-fun ${card.color}`}>
