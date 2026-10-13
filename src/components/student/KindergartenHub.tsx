@@ -599,17 +599,27 @@ export const KindergartenHub: React.FC = () => {
                 onClick={() => handleCardTap(card, originalIndex)}
                 className={`p-3.5 sm:p-4 rounded-[26px] bg-gradient-to-b ${card.bgGrad} border-3 ${card.borderCol} flex flex-col items-center text-center shadow-md transition-all cursor-pointer group relative overflow-hidden ${
                   isCurrentlyActive
-                    ? 'ring-4 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900 shadow-xl z-20 bg-amber-200/50 dark:bg-amber-950/80 font-black'
+                    ? 'animate-border-glow ring-4 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900 shadow-2xl z-20 bg-amber-200/60 dark:bg-amber-950/80 font-black'
                     : 'hover:border-amber-400 active:scale-95'
                 }`}
               >
+                {/* Floating sparkle particle */}
                 {isCurrentlyActive && (
-                  <span className="absolute top-1.5 right-1.5 text-xs animate-ping">
-                    🔊
+                  <span className="absolute top-1 left-1.5 text-xs animate-sparkle-float select-none">
+                    ✨
                   </span>
                 )}
 
-                <span className={`text-4xl sm:text-5xl mb-1 filter drop-shadow-md transition-transform ${isCurrentlyActive ? 'scale-110 animate-pulse' : 'group-hover:scale-110'}`}>
+                {/* Animated Equalizer Sound Bar Badge */}
+                {isCurrentlyActive && (
+                  <div className="absolute top-1.5 right-1.5 flex items-end gap-0.5 bg-amber-400/90 text-amber-950 px-1.5 py-1 rounded-full text-[10px] font-black shadow-sm">
+                    <span className="w-1 bg-amber-950 rounded-full animate-eq-1" />
+                    <span className="w-1 bg-amber-950 rounded-full animate-eq-2" />
+                    <span className="w-1 bg-amber-950 rounded-full animate-eq-3" />
+                  </div>
+                )}
+
+                <span className={`text-4xl sm:text-5xl mb-1 filter drop-shadow-md transition-transform ${isCurrentlyActive ? 'animate-dance-wiggle scale-110' : 'group-hover:animate-dance-wiggle group-hover:scale-110'}`}>
                   {card.emoji}
                 </span>
                 <span className={`text-xl sm:text-2xl font-black font-fun ${card.color}`}>
