@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
 import { UserRole, GradeLevel } from '../../types';
 import { sounds } from '../../utils/audio';
@@ -13,11 +13,17 @@ import {
   Shield,
   GraduationCap,
   Volume2,
-  VolumeX,
-  RefreshCw,
-  Fingerprint,
   Users,
-  Compass,
+  ChevronDown,
+  Check,
+  Settings,
+  User,
+  Music,
+  Target,
+  Heart,
+  FileText,
+  Menu,
+  X,
 } from 'lucide-react';
 import { BiometricModal } from './BiometricModal';
 import { NotificationPanel } from './NotificationPanel';
@@ -27,7 +33,7 @@ interface HeaderProps {
   onOpenStudySession?: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenBadges, onOpenStudySession }) => {
+export const Header: React.FC<HeaderProps> = () => {
   const {
     activeRole,
     setActiveRole,
@@ -39,23 +45,42 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBadges, onOpenStudySession
     setIsDarkMode,
     isOffline,
     toggleOfflineSimulation,
-    syncStatus,
-    triggerCloudSync,
-    parentSettings,
-    updateParentSettings,
     readAloud,
     notifications,
+    currentView,
     setCurrentView,
   } = useApp();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
   const [pendingRole, setPendingRole] = useState<UserRole | null>(null);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [cohortDropdownOpen, setCohortDropdownOpen] = useState(false);
+  const [profileDropdownOpen, setProfileDropdownOpen] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const cohortMenuRef = useRef<HTMLDivElement>(null);
+  const profileMenuRef = useRef<HTMLDivElement>(null);
 
   const unreadNotifsCount = notifications.filter((n) => !n.read).length;
 
-  const handleRoleClick = (targetRole: UserRole) => {
+  // Close dropdowns on outside click
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (cohortMenuRef.current && !cohortMenuRef.current.contains(event.target as Node)) {
+        setCohortDropdownOpen(false);
+      }
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) {
+        setProfileDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const handleRoleSelect = (targetRole: UserRole) => {
     sounds.playPop();
+    setProfileDropdownOpen(false);
+    setMobileMenuOpen(false);
     if (targetRole === activeRole) return;
 
     if (targetRole === 'parent' || targetRole === 'admin' || targetRole === 'instructor') {
@@ -74,264 +99,327 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBadges, onOpenStudySession
     setAuthModalOpen(false);
   };
 
-  const handleGradeLevelChange = (newGrade: GradeLevel) => {
+  const handleCohortSelect = (studentId: string) => {
     sounds.playPop();
-    const matchingStudent = allStudents.find((s) => s.gradeLevel === newGrade);
-    if (matchingStudent) {
-      setActiveStudentId(matchingStudent.id);
-    } else {
-      updateStudent({ gradeLevel: newGrade });
-    }
+    setActiveStudentId(studentId);
+    setCohortDropdownOpen(false);
+    setMobileMenuOpen(false);
     setCurrentView('main');
-    readAloud(`Switched learning path to ${newGrade.replace('-', ' ')} tier.`);
+    const matched = allStudents.find((s) => s.id === studentId);
+    if (matched) {
+      readAloud(`Switched to ${matched.name}'s class, ${matched.className || matched.gradeLevel}.`);
+    }
   };
+
+  const navItems = [
+    { id: 'main', label: 'Curriculum', icon: null },
+    { id: 'rhymes', label: 'Rhymes & Audio', icon: '🎵' },
+    { id: 'quests', label: 'Daily Quests', icon: '🎯' },
+    { id: 'pet-room', label: 'Study Pet', icon: '🐾' },
+    { id: 'study-session', label: 'Group Study', icon: '👥' },
+  ];
 
   return (
     <>
-      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 transition-colors">
+      <header className="sticky top-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 transition-colors">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 md:h-20 gap-2">
-            {/* Logo and Brand */}
-            <div className="flex items-center gap-3">
+          <div className="flex items-center justify-between h-16 md:h-18 gap-4">
+            {/* LEFT: BRAND & CLASS COHORT DROPDOWN */}
+            <div className="flex items-center gap-3 shrink-0">
+              {/* Brand Logo */}
               <button
                 onClick={() => {
                   sounds.playPop();
                   setActiveRole('student');
                   setCurrentView('main');
                 }}
-                className="flex items-center gap-2.5 text-left group cursor-pointer"
+                className="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none"
               >
-                <div className="w-10 h-10 md:w-12 md:h-12 rounded-2xl bg-gradient-to-tr from-amber-400 via-rose-400 to-indigo-500 flex items-center justify-center text-white text-2xl shadow-md group-hover:scale-105 transition">
+                <div className="w-9 h-9 md:w-10 md:h-10 rounded-xl bg-gradient-to-tr from-amber-400 via-rose-400 to-indigo-500 flex items-center justify-center text-white text-xl shadow-sm group-hover:scale-105 transition">
                   ✨
                 </div>
-                <div>
-                  <div className="text-xl md:text-2xl font-black tracking-tight text-slate-900 dark:text-white font-fun">
+                <div className="hidden sm:block">
+                  <div className="text-lg md:text-xl font-extrabold tracking-tight text-slate-900 dark:text-white font-fun leading-none">
                     Lumina<span className="text-indigo-600 dark:text-indigo-400">Learn</span>
                   </div>
-                  <div className="text-[10px] font-bold text-slate-500 uppercase tracking-wider hidden sm:block">
-                    Adaptive Academy · Pre-K to Grade 12
+                  <div className="text-[10px] font-semibold text-slate-400 tracking-wide mt-0.5">
+                    Pre-K to Grade 12
                   </div>
                 </div>
               </button>
 
-              {/* Read Aloud button for non-readers */}
-              <button
-                onClick={() =>
-                  readAloud(
-                    `LuminaLearn Academy. Current student is ${activeStudent.name}, ${activeStudent.gradeLevel.replace(
-                      '-',
-                      ' '
-                    )}. Tap a module to start!`
-                  )
-                }
-                title="Read Page Aloud (Voice Guidance)"
-                className="p-2 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 transition flex items-center gap-1 text-xs font-bold"
-              >
-                <Volume2 className="w-4 h-4" />
-                <span className="hidden md:inline">Voice Assistant</span>
-              </button>
+              {/* Class Cohort Switcher Dropdown (Replaces the bulky 4-pill cluster) */}
+              {activeRole === 'student' && (
+                <div className="relative" ref={cohortMenuRef}>
+                  <button
+                    onClick={() => {
+                      sounds.playPop();
+                      setCohortDropdownOpen(!cohortDropdownOpen);
+                    }}
+                    className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/70 dark:hover:bg-slate-700/70 text-slate-700 dark:text-slate-200 transition text-xs font-bold border border-slate-200/60 dark:border-slate-700 cursor-pointer"
+                    title="Switch Class Cohort"
+                  >
+                    <span className="text-base select-none">{activeStudent.avatar}</span>
+                    <div className="text-left hidden md:block">
+                      <div className="leading-tight font-extrabold text-slate-900 dark:text-white">
+                        {activeStudent.className ? activeStudent.className.split('·')[0].trim() : activeStudent.name}
+                      </div>
+                      <div className="text-[10px] text-slate-500 font-normal leading-none">
+                        {activeStudent.name.split(' ')[0]} · {activeStudent.gradeLevel.replace('-', ' ')}
+                      </div>
+                    </div>
+                    <span className="md:hidden font-bold">{activeStudent.name.split(' ')[0]}</span>
+                    <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${cohortDropdownOpen ? 'rotate-180' : ''}`} />
+                  </button>
+
+                  {/* Dropdown Menu */}
+                  {cohortDropdownOpen && (
+                    <div className="absolute left-0 mt-2 w-72 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 py-2 z-50 animate-fadeIn">
+                      <div className="px-3.5 py-1.5 text-[11px] font-bold uppercase text-slate-400 tracking-wider">
+                        Select Classroom Cohort
+                      </div>
+
+                      <div className="space-y-1 px-1.5">
+                        {allStudents.map((st) => {
+                          const isSelected = st.id === activeStudent.id;
+                          return (
+                            <button
+                              key={st.id}
+                              onClick={() => handleCohortSelect(st.id)}
+                              className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition ${
+                                isSelected
+                                  ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold'
+                                  : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                              }`}
+                            >
+                              <div className="flex items-center gap-3">
+                                <span className="text-2xl">{st.avatar}</span>
+                                <div>
+                                  <div className="text-xs font-extrabold leading-tight">
+                                    {st.name}
+                                  </div>
+                                  <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    {st.className || st.gradeLevel}
+                                  </div>
+                                </div>
+                              </div>
+                              {isSelected && <Check className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </div>
 
-            {/* Centered Developmental Grade Selector (when in student role) */}
+            {/* CENTER: CLEAN NAVIGATION TABS (Zero-Pill Discipline, Subtle Underline) */}
             {activeRole === 'student' && (
-              <div className="hidden lg:flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl">
-                {(
-                  [
-                    { id: 'pre-primary', label: '🌱 Kindergarten', sub: 'Leo' },
-                    { id: 'primary', label: '🚀 Primary (1–5)', sub: 'Maya' },
-                    { id: 'middle-school', label: '🔬 Middle (6–8)', sub: 'Samir' },
-                    { id: 'high-school', label: '🎓 High School (9–12)', sub: 'Elena' },
-                  ] as { id: GradeLevel; label: string; sub: string }[]
-                ).map((g) => (
-                  <button
-                    key={g.id}
-                    onClick={() => handleGradeLevelChange(g.id)}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-black transition flex items-center gap-1.5 ${
-                      activeStudent.gradeLevel === g.id
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm ring-1 ring-slate-300 dark:ring-slate-600'
-                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                    }`}
-                  >
-                    <span>{g.label}</span>
-                    <span className="text-[10px] font-semibold text-slate-400">({g.sub})</span>
-                  </button>
-                ))}
-              </div>
+              <nav className="hidden xl:flex items-center gap-1">
+                {navItems.map((item) => {
+                  const isActive = currentView === item.id;
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => {
+                        sounds.playPop();
+                        setCurrentView(item.id as any);
+                      }}
+                      className={`px-3.5 py-2 text-xs font-bold transition-colors relative flex items-center gap-1.5 cursor-pointer ${
+                        isActive
+                          ? 'text-indigo-600 dark:text-indigo-400 font-black'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                      }`}
+                    >
+                      {item.icon && <span>{item.icon}</span>}
+                      <span>{item.label}</span>
+                      {isActive && (
+                        <span className="absolute bottom-0 left-3 right-3 h-0.5 bg-indigo-600 dark:bg-indigo-400 rounded-full" />
+                      )}
+                    </button>
+                  );
+                })}
+              </nav>
             )}
 
-            {/* Right Action Icons & Role Switcher */}
-            <div className="flex items-center gap-2 md:gap-3">
-              {/* Kids Rhymes Sing-Along Button */}
-              {activeRole === 'student' && (
-                <button
-                  onClick={() => {
-                    sounds.playPop();
-                    setCurrentView('rhymes');
-                  }}
-                  title="Sing-Along Nursery Rhymes"
-                  className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900 transition flex items-center gap-1 text-xs font-bold cursor-pointer"
-                >
-                  <span>🎵</span>
-                  <span className="hidden xl:inline">Rhymes</span>
-                </button>
-              )}
-
-              {/* Companion Pet Sanctuary Button */}
-              {activeRole === 'student' && (
-                <button
-                  onClick={() => {
-                    sounds.playPop();
-                    setCurrentView('pet-room');
-                  }}
-                  title="Companion Pet Sanctuary"
-                  className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 text-rose-600 dark:text-rose-300 hover:bg-rose-100 dark:hover:bg-rose-900 transition flex items-center gap-1 text-xs font-bold cursor-pointer"
-                >
-                  <span>🐾</span>
-                  <span className="hidden xl:inline">My Pet</span>
-                </button>
-              )}
-
-              {/* Daily Quests Button */}
-              {activeRole === 'student' && (
-                <button
-                  onClick={() => {
-                    sounds.playPop();
-                    setCurrentView('quests');
-                  }}
-                  title="Daily Quests & Mystery Chest"
-                  className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900 transition flex items-center gap-1 text-xs font-bold cursor-pointer"
-                >
-                  <span>🎯</span>
-                  <span className="hidden xl:inline">Quests</span>
-                </button>
-              )}
-
-              {/* Group Study Session Button */}
-              {activeRole === 'student' && (
-                <button
-                  onClick={() => {
-                    sounds.playPop();
-                    setCurrentView('study-session');
-                  }}
-                  title="Peer Collaboration Room"
-                  className="p-2 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-300 hover:bg-sky-100 dark:hover:bg-sky-900 transition flex items-center gap-1 text-xs font-bold cursor-pointer"
-                >
-                  <Users className="w-4 h-4" />
-                  <span className="hidden xl:inline">Group Study</span>
-                </button>
-              )}
-
-              {/* Badges Cabinet Button */}
+            {/* RIGHT: COMPACT, PROFESSIONAL UTILITY CLUSTER */}
+            <div className="flex items-center gap-2 sm:gap-2.5">
+              {/* Stars Trophy Badge (Clickable to open cabinet) */}
               {activeRole === 'student' && (
                 <button
                   onClick={() => {
                     sounds.playPop();
                     setCurrentView('badges');
                   }}
-                  title="View Badge Cabinet"
-                  className="p-2 rounded-xl bg-amber-50 dark:bg-amber-950/50 text-amber-600 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900 transition flex items-center gap-1.5 text-xs font-black cursor-pointer"
+                  title="View Badge Cabinet & Honors"
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 hover:bg-amber-100 transition border border-amber-200/70 dark:border-amber-800/60 text-xs font-black cursor-pointer"
                 >
-                  <Trophy className="w-4 h-4" />
-                  <span>{activeStudent.stars} ⭐</span>
+                  <Trophy className="w-3.5 h-3.5 text-amber-500" />
+                  <span>{activeStudent.stars}</span>
+                  <span className="text-[10px] text-amber-500 font-normal">⭐</span>
                 </button>
               )}
 
-              {/* Offline mode button */}
+              {/* Quiet Voice Guide Icon Button (Takes 36px instead of massive text button) */}
               <button
-                onClick={toggleOfflineSimulation}
-                title={isOffline ? 'Offline mode active - Click to reconnect' : 'Online - Click to test offline mode'}
-                className={`p-2 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                  isOffline
-                    ? 'bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 border border-rose-300'
-                    : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
+                onClick={() =>
+                  readAloud(
+                    `LuminaLearn Academy. Current student is ${activeStudent.name}, ${activeStudent.className || activeStudent.gradeLevel}. Select a lesson to begin!`
+                  )
+                }
+                title="Voice Guidance (Read Page Aloud)"
+                className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer"
               >
-                {isOffline ? <WifiOff className="w-4 h-4" /> : <Wifi className="w-4 h-4" />}
-                <span className="hidden sm:inline">{isOffline ? 'Offline' : 'Online'}</span>
+                <Volume2 className="w-4 h-4" />
               </button>
 
-              {/* Notifications Button */}
+              {/* Notification Bell */}
               <button
                 onClick={() => {
                   sounds.playPop();
                   setNotificationsOpen(true);
                 }}
-                className="relative p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition"
+                className="relative w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer"
                 title="Notifications"
               >
                 <Bell className="w-4 h-4" />
                 {unreadNotifsCount > 0 && (
-                  <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[10px] font-black flex items-center justify-center">
-                    {unreadNotifsCount}
-                  </span>
+                  <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-rose-500" />
                 )}
               </button>
 
-              {/* Dark mode toggle */}
+              {/* Theme Toggle */}
               <button
                 onClick={() => {
                   sounds.playPop();
                   setIsDarkMode(!isDarkMode);
                 }}
-                className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 transition"
-                title={isDarkMode ? 'Switch to Light Mode' : 'Night Mode (Dark)'}
+                className="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer"
+                title={isDarkMode ? 'Light Mode' : 'Night Mode (Dark)'}
               >
                 {isDarkMode ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4 text-indigo-500" />}
               </button>
 
-              {/* Role Switcher Pill Container */}
-              <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-2xl ml-1">
-                {(
-                  [
-                    { id: 'student', label: 'Learner', icon: '🎒' },
-                    { id: 'parent', label: 'Parent', icon: '🛡️' },
-                    { id: 'instructor', label: 'Teacher', icon: '🎓' },
-                    { id: 'admin', label: 'Admin', icon: '⚙️' },
-                  ] as { id: UserRole; label: string; icon: string }[]
-                ).map((r) => (
-                  <button
-                    key={r.id}
-                    onClick={() => handleRoleClick(r.id)}
-                    className={`px-2.5 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1 ${
-                      activeRole === r.id
-                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-white shadow-sm'
-                        : 'text-slate-500 hover:text-slate-800'
-                    }`}
-                  >
-                    <span>{r.icon}</span>
-                    <span className="hidden sm:inline">{r.label}</span>
-                  </button>
-                ))}
+              {/* USER PROFILE & ROLE DROPDOWN (Replaces the 4 bulky role buttons and standalone online button) */}
+              <div className="relative" ref={profileMenuRef}>
+                <button
+                  onClick={() => {
+                    sounds.playPop();
+                    setProfileDropdownOpen(!profileDropdownOpen);
+                  }}
+                  className="flex items-center gap-2 pl-2 pr-2.5 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition text-xs font-bold border border-slate-200/60 dark:border-slate-700 cursor-pointer"
+                  title="Switch Role or Portal"
+                >
+                  <span className="text-base select-none">
+                    {activeRole === 'student' ? '🎒' : activeRole === 'parent' ? '🛡️' : activeRole === 'instructor' ? '🎓' : '⚙️'}
+                  </span>
+                  <span className="hidden sm:inline font-bold capitalize">
+                    {activeRole === 'instructor' ? 'Teacher' : activeRole}
+                  </span>
+                  {/* Subtle online connectivity dot */}
+                  <span
+                    className={`w-2 h-2 rounded-full ${isOffline ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                    title={isOffline ? 'Offline mode active' : 'Online mode'}
+                  />
+                  <ChevronDown className={`w-3.5 h-3.5 text-slate-400 transition-transform ${profileDropdownOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                {/* Profile & Role Dropdown Menu */}
+                {profileDropdownOpen && (
+                  <div className="absolute right-0 mt-2 w-64 bg-white dark:bg-slate-900 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-800 py-2 z-50 animate-fadeIn">
+                    <div className="px-3.5 py-2 border-b border-slate-100 dark:border-slate-800">
+                      <div className="text-xs font-black text-slate-900 dark:text-white">
+                        {activeStudent.name}
+                      </div>
+                      <div className="text-[11px] text-slate-400">
+                        Current Mode: <strong className="capitalize text-indigo-600 dark:text-indigo-400">{activeRole}</strong>
+                      </div>
+                    </div>
+
+                    <div className="px-3.5 py-1.5 text-[10px] font-bold uppercase text-slate-400 tracking-wider">
+                      Switch Portal
+                    </div>
+
+                    <div className="space-y-0.5 px-1.5">
+                      {[
+                        { id: 'student', label: 'Learner Mode', sub: 'Interactive lessons & games', icon: '🎒' },
+                        { id: 'parent', label: 'Parent Dashboard', sub: 'Screen time & COPPA settings', icon: '🛡️' },
+                        { id: 'instructor', label: 'Teacher Dashboard', sub: 'Rosters, mastery & feedback', icon: '🎓' },
+                        { id: 'admin', label: 'Admin Portal', sub: 'RBAC & institution controls', icon: '⚙️' },
+                      ].map((r) => {
+                        const isCurrent = activeRole === r.id;
+                        return (
+                          <button
+                            key={r.id}
+                            onClick={() => handleRoleSelect(r.id as UserRole)}
+                            className={`w-full flex items-center justify-between p-2 rounded-xl text-left transition ${
+                              isCurrent
+                                ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold'
+                                : 'hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300'
+                            }`}
+                          >
+                            <div className="flex items-center gap-2.5">
+                              <span className="text-xl">{r.icon}</span>
+                              <div>
+                                <div className="text-xs font-bold leading-tight">{r.label}</div>
+                                <div className="text-[10px] text-slate-400">{r.sub}</div>
+                              </div>
+                            </div>
+                            {isCurrent && <Check className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400" />}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    <div className="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800 px-3 flex items-center justify-between text-xs">
+                      <button
+                        onClick={toggleOfflineSimulation}
+                        className="text-[11px] font-semibold text-slate-500 hover:text-slate-800 flex items-center gap-1.5 cursor-pointer"
+                      >
+                        {isOffline ? <WifiOff className="w-3.5 h-3.5 text-rose-500" /> : <Wifi className="w-3.5 h-3.5 text-emerald-500" />}
+                        <span>{isOffline ? 'Offline Mode (Click to test online)' : 'Online (Click to test offline)'}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
+
+              {/* Mobile Hamburger Menu Button (for small viewports) */}
+              <button
+                onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                className="xl:hidden w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 flex items-center justify-center transition"
+                title="Navigation Menu"
+              >
+                {mobileMenuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+              </button>
             </div>
           </div>
 
-          {/* Mobile Grade Level Bar */}
-          {activeRole === 'student' && (
-            <div className="flex lg:hidden items-center justify-between pb-3 overflow-x-auto gap-2">
-              <span className="text-[11px] font-bold text-slate-400 shrink-0">Stage:</span>
-              <div className="flex gap-1">
-                {(
-                  [
-                    { id: 'pre-primary', label: '🌱 Kindergarten' },
-                    { id: 'primary', label: '🚀 Primary (1–5)' },
-                    { id: 'middle-school', label: '🔬 Middle (6–8)' },
-                    { id: 'high-school', label: '🎓 High (9–12)' },
-                  ] as { id: GradeLevel; label: string }[]
-                ).map((g) => (
+          {/* MOBILE NAVIGATION DRAWER (Collapses gracefully on small screens) */}
+          {mobileMenuOpen && (
+            <div className="xl:hidden py-3 border-t border-slate-100 dark:border-slate-800 space-y-1 animate-fadeIn">
+              {navItems.map((item) => {
+                const isActive = currentView === item.id;
+                return (
                   <button
-                    key={g.id}
-                    onClick={() => handleGradeLevelChange(g.id)}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold shrink-0 transition ${
-                      activeStudent.gradeLevel === g.id
-                        ? 'bg-indigo-600 text-white shadow-sm'
-                        : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                    key={item.id}
+                    onClick={() => {
+                      sounds.playPop();
+                      setCurrentView(item.id as any);
+                      setMobileMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold transition text-left ${
+                      isActive
+                        ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300'
+                        : 'text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800'
                     }`}
                   >
-                    {g.label}
+                    {item.icon && <span>{item.icon}</span>}
+                    <span>{item.label}</span>
                   </button>
-                ))}
-              </div>
+                );
+              })}
             </div>
           )}
         </div>
