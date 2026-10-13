@@ -1,0 +1,6 @@
+{
+  "name": "LuminaLearn: Adaptive Kids Academy",
+  "description": "Interactive learning academy with educational games, non-reader audio navigation, parental controls, real-time progress tracking, offline mode, and teacher collaboration.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
