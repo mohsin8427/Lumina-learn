@@ -92,7 +92,18 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const [allStudents, setAllStudents] = useState<StudentProfile[]>(() => {
     const saved = localStorage.getItem('lumina_students');
-    return saved ? JSON.parse(saved) : INITIAL_STUDENTS;
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        return parsed.map((s: StudentProfile) => ({
+          ...s,
+          screenTimeTodayMinutes: 0, // Reset daily screen time on session start
+        }));
+      } catch {
+        return INITIAL_STUDENTS;
+      }
+    }
+    return INITIAL_STUDENTS;
   });
 
   const [activeStudentId, setActiveStudentIdState] = useState<string>(() => {
@@ -106,7 +117,8 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   const [parentSettings, setParentSettings] = useState<ParentalControlSettings>(() => {
     const saved = localStorage.getItem('lumina_parent_settings');
-    return saved ? JSON.parse(saved) : INITIAL_PARENT_SETTINGS;
+    const loaded = saved ? JSON.parse(saved) : INITIAL_PARENT_SETTINGS;
+    return { ...INITIAL_PARENT_SETTINGS, ...loaded, enableScreenTimeLock: false };
   });
 
   const [feedbacks, setFeedbacks] = useState<TeacherFeedback[]>(() => {
@@ -131,7 +143,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [isOffline, setIsOffline] = useState<boolean>(!navigator.onLine);
   const [syncStatus, setSyncStatus] = useState<'synced' | 'syncing' | 'offline'>('synced');
   const [lastSyncTime, setLastSyncTime] = useState<string>('Just now');
-  const [screenTimeOverride, setScreenTimeOverride] = useState<boolean>(false);
+  const [screenTimeOverride, setScreenTimeOverride] = useState<boolean>(() => {
+    return localStorage.getItem('lumina_screen_time_override') === 'true';
+  });
   const [activeCertificate, setActiveCertificate] = useState<Certificate | null>(null);
   const [activeGame, setActiveGame] = useState<{ subject: Subject; gameId: string } | null>(null);
   const [currentView, setCurrentView] = useState<'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes'>('main');
@@ -234,14 +248,19 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     parentSettings.dailyLimitMinutes - activeStudent.screenTimeTodayMinutes
   );
 
-  // Check if screen time exceeded
+  // Check if screen time exceeded - only locks if parent explicitly enabled hard lock in settings
   const isScreenTimeLocked =
+    Boolean(parentSettings.enableScreenTimeLock) &&
     activeRole === 'student' &&
     !screenTimeOverride &&
     activeStudent.screenTimeTodayMinutes >= parentSettings.dailyLimitMinutes;
 
   const unlockScreenTimeOverride = () => {
     setScreenTimeOverride(true);
+    localStorage.setItem('lumina_screen_time_override', 'true');
+    setAllStudents((prev) =>
+      prev.map((s) => (s.id === activeStudent.id ? { ...s, screenTimeTodayMinutes: 0 } : s))
+    );
   };
 
   const addStars = (count: number) => {

@@ -70,6 +70,7 @@ export interface ParentalControlSettings {
   parentPin: string;
   coppaEnforced: boolean;
   allowPeerGroupStudy: boolean;
+  enableScreenTimeLock?: boolean;
 }
 
 export interface NotificationItem {

@@ -86,8 +86,8 @@ export const INITIAL_STUDENTS: StudentProfile[] = [
     stars: 380,
     level: 4,
     streakDays: 5,
-    screenTimeTodayMinutes: 18,
-    dailyScreenLimitMinutes: 45,
+    screenTimeTodayMinutes: 0,
+    dailyScreenLimitMinutes: 120,
     pin: '1111',
     biometricRegistered: true,
     offlineDownloads: ['lesson-phonics-1', 'lesson-counting-bubbles', 'lesson-color-match'],
@@ -128,8 +128,8 @@ export const INITIAL_STUDENTS: StudentProfile[] = [
     stars: 640,
     level: 7,
     streakDays: 8,
-    screenTimeTodayMinutes: 28,
-    dailyScreenLimitMinutes: 60,
+    screenTimeTodayMinutes: 0,
+    dailyScreenLimitMinutes: 120,
     pin: '2222',
     biometricRegistered: true,
     offlineDownloads: ['lesson-math-fractions', 'lesson-typing-speed', 'lesson-code-maze'],
@@ -170,8 +170,8 @@ export const INITIAL_STUDENTS: StudentProfile[] = [
     stars: 920,
     level: 11,
     streakDays: 14,
-    screenTimeTodayMinutes: 42,
-    dailyScreenLimitMinutes: 90,
+    screenTimeTodayMinutes: 0,
+    dailyScreenLimitMinutes: 120,
     pin: '3333',
     biometricRegistered: true,
     offlineDownloads: ['lesson-science-lab', 'lesson-python-logic', 'lesson-speed-typing'],
@@ -212,7 +212,7 @@ export const INITIAL_STUDENTS: StudentProfile[] = [
     stars: 1420,
     level: 16,
     streakDays: 21,
-    screenTimeTodayMinutes: 55,
+    screenTimeTodayMinutes: 0,
     dailyScreenLimitMinutes: 120,
     pin: '4444',
     biometricRegistered: true,
@@ -247,9 +247,9 @@ export const INITIAL_STUDENTS: StudentProfile[] = [
 ];
 
 export const INITIAL_PARENT_SETTINGS: ParentalControlSettings = {
-  dailyLimitMinutes: 60,
-  bedtimeHour: 20, // 8 PM
-  bedtimeMinutes: 30,
+  dailyLimitMinutes: 120,
+  bedtimeHour: 21, // 9 PM
+  bedtimeMinutes: 0,
   blockedSubjects: [],
   nonReaderMode: true,
   soundEffects: true,
@@ -257,6 +257,7 @@ export const INITIAL_PARENT_SETTINGS: ParentalControlSettings = {
   parentPin: '1234',
   coppaEnforced: true,
   allowPeerGroupStudy: true,
+  enableScreenTimeLock: false,
 };
 
 export const INITIAL_FEEDBACK: TeacherFeedback[] = [
