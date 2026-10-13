@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
-import { sounds } from '../../utils/audio';
+import { sounds, speakText } from '../../utils/audio';
 import {
   Volume2,
   Award,
@@ -15,6 +15,11 @@ import {
   Compass,
   Trophy,
   FastForward,
+  ChevronLeft,
+  ChevronRight,
+  X,
+  Smile,
+  HelpCircle,
 } from 'lucide-react';
 import confetti from 'canvas-confetti';
 
@@ -23,38 +28,42 @@ interface PhonicsCard {
   name: string;
   emoji: string;
   sound: string;
+  phoneme: string;
+  mouthGuide: string;
+  onomatopoeia: string;
+  soundFxKey: string;
   color: string;
   borderCol: string;
   bgGrad: string;
 }
 
 const PHONICS_CARDS_A_TO_Z: PhonicsCard[] = [
-  { letter: 'A', name: 'Alligator', emoji: '🐊', sound: 'A says ah for Alligator! Chomp chomp!', color: 'text-emerald-600', borderCol: 'border-emerald-500', bgGrad: 'from-emerald-100 to-teal-100 dark:from-emerald-950/60 dark:to-teal-950/60' },
-  { letter: 'B', name: 'Bear', emoji: '🐻', sound: 'B says buh for Big Bear! Grrr!', color: 'text-amber-700', borderCol: 'border-amber-600', bgGrad: 'from-amber-100 to-orange-100 dark:from-amber-950/60 dark:to-orange-950/60' },
-  { letter: 'C', name: 'Cat', emoji: '🐱', sound: 'C says kuh for Cute Cat! Meow meow!', color: 'text-purple-600', borderCol: 'border-purple-500', bgGrad: 'from-purple-100 to-pink-100 dark:from-purple-950/60 dark:to-pink-950/60' },
-  { letter: 'D', name: 'Duck', emoji: '🦆', sound: 'D says duh for Dancing Duck! Quack quack!', color: 'text-yellow-600', borderCol: 'border-yellow-500', bgGrad: 'from-yellow-100 to-amber-100 dark:from-yellow-950/60 dark:to-amber-950/60' },
-  { letter: 'E', name: 'Elephant', emoji: '🐘', sound: 'E says eh for Elephant! Pawoo!', color: 'text-sky-600', borderCol: 'border-sky-500', bgGrad: 'from-sky-100 to-blue-100 dark:from-sky-950/60 dark:to-blue-950/60' },
-  { letter: 'F', name: 'Frog', emoji: '🐸', sound: 'F says fff for Frog! Ribbit ribbit hop!', color: 'text-green-600', borderCol: 'border-green-500', bgGrad: 'from-green-100 to-lime-100 dark:from-green-950/60 dark:to-lime-950/60' },
-  { letter: 'G', name: 'Giraffe', emoji: '🦒', sound: 'G says guh for Giraffe! Munching tall leaves!', color: 'text-orange-600', borderCol: 'border-orange-500', bgGrad: 'from-orange-100 to-amber-100 dark:from-orange-950/60 dark:to-amber-950/60' },
-  { letter: 'H', name: 'Happy Lion', emoji: '🦁', sound: 'H says hah for Happy Lion! Rawr with a smile!', color: 'text-rose-600', borderCol: 'border-rose-500', bgGrad: 'from-rose-100 to-pink-100 dark:from-rose-950/60 dark:to-pink-950/60' },
-  { letter: 'I', name: 'Iguana', emoji: '🦎', sound: 'I says ih for Green Iguana! Slither slither!', color: 'text-teal-600', borderCol: 'border-teal-500', bgGrad: 'from-teal-100 to-emerald-100 dark:from-teal-950/60 dark:to-emerald-950/60' },
-  { letter: 'J', name: 'Jaguar', emoji: '🐆', sound: 'J says juh for Speedy Jaguar! Zoom zoom!', color: 'text-amber-600', borderCol: 'border-amber-500', bgGrad: 'from-amber-100 to-yellow-100 dark:from-amber-950/60 dark:to-yellow-950/60' },
-  { letter: 'K', name: 'Kangaroo', emoji: '🦘', sound: 'K says kuh for Kangaroo! Boing boing hop!', color: 'text-orange-600', borderCol: 'border-orange-500', bgGrad: 'from-orange-100 to-rose-100 dark:from-orange-950/60 dark:to-rose-950/60' },
-  { letter: 'L', name: 'Llama', emoji: '🦙', sound: 'L says lll for Lovely Llama! Trot trot trot!', color: 'text-fuchsia-600', borderCol: 'border-fuchsia-500', bgGrad: 'from-fuchsia-100 to-pink-100 dark:from-fuchsia-950/60 dark:to-pink-950/60' },
-  { letter: 'M', name: 'Monkey', emoji: '🐒', sound: 'M says mm for Silly Monkey! Ooh ooh aah aah!', color: 'text-amber-800', borderCol: 'border-amber-700', bgGrad: 'from-amber-100 to-yellow-100 dark:from-amber-950/60 dark:to-yellow-950/60' },
-  { letter: 'N', name: 'Narwhal', emoji: '🦛', sound: 'N says nnn for Ocean Narwhal! Splash in the waves!', color: 'text-cyan-600', borderCol: 'border-cyan-500', bgGrad: 'from-cyan-100 to-blue-100 dark:from-cyan-950/60 dark:to-blue-950/60' },
-  { letter: 'O', name: 'Wise Owl', emoji: '🦉', sound: 'O says ah for Wise Owl! Hoot hoot at night!', color: 'text-indigo-600', borderCol: 'border-indigo-500', bgGrad: 'from-indigo-100 to-purple-100 dark:from-indigo-950/60 dark:to-purple-950/60' },
-  { letter: 'P', name: 'Penguin', emoji: '🐧', sound: 'P says puh for Penguin! Waddle waddle on ice!', color: 'text-blue-600', borderCol: 'border-blue-500', bgGrad: 'from-blue-100 to-sky-100 dark:from-blue-950/60 dark:to-sky-950/60' },
-  { letter: 'Q', name: 'Quick Quail', emoji: '🪶', sound: 'Q says kwuh for Quick Quail! Flap flutter!', color: 'text-violet-600', borderCol: 'border-violet-500', bgGrad: 'from-violet-100 to-indigo-100 dark:from-violet-950/60 dark:to-indigo-950/60' },
-  { letter: 'R', name: 'Rabbit', emoji: '🐰', sound: 'R says rrr for Rapid Rabbit! Hop hop hop fast!', color: 'text-pink-600', borderCol: 'border-pink-500', bgGrad: 'from-pink-100 to-rose-100 dark:from-pink-950/60 dark:to-rose-950/60' },
-  { letter: 'S', name: 'Snake', emoji: '🐍', sound: 'S says sss for Silly Snake! Hiss hiss in the grass!', color: 'text-emerald-700', borderCol: 'border-emerald-600', bgGrad: 'from-emerald-100 to-green-100 dark:from-emerald-950/60 dark:to-green-950/60' },
-  { letter: 'T', name: 'Tiger', emoji: '🐯', sound: 'T says tuh for Terrific Tiger! Roar in the jungle!', color: 'text-orange-700', borderCol: 'border-orange-600', bgGrad: 'from-orange-100 to-amber-100 dark:from-orange-950/60 dark:to-amber-950/60' },
-  { letter: 'U', name: 'Unicorn', emoji: '🦄', sound: 'U says uh for Unique Unicorn! Magic sparkle wishes!', color: 'text-purple-600', borderCol: 'border-purple-500', bgGrad: 'from-purple-100 to-pink-100 dark:from-purple-950/60 dark:to-pink-950/60' },
-  { letter: 'V', name: 'Vulture', emoji: '🦇', sound: 'V says vvv for Velvet Bat! Flap wings in flight!', color: 'text-slate-700', borderCol: 'border-slate-600', bgGrad: 'from-slate-100 to-indigo-100 dark:from-slate-900 dark:to-indigo-950/60' },
-  { letter: 'W', name: 'Whale', emoji: '🐳', sound: 'W says wuh for Wonderful Whale! Big ocean spout!', color: 'text-sky-700', borderCol: 'border-sky-600', bgGrad: 'from-sky-100 to-cyan-100 dark:from-sky-950/60 dark:to-cyan-950/60' },
-  { letter: 'X', name: 'Fox', emoji: '🦊', sound: 'X says ks for Clever Fox! Tip toe tip toe quiet!', color: 'text-amber-700', borderCol: 'border-amber-600', bgGrad: 'from-amber-100 to-orange-100 dark:from-amber-950/60 dark:to-orange-950/60' },
-  { letter: 'Y', name: 'Yak', emoji: '🐂', sound: 'Y says yuh for Yummy Yak! Strong stomp on mountain!', color: 'text-stone-700', borderCol: 'border-stone-600', bgGrad: 'from-stone-100 to-amber-100 dark:from-stone-900 dark:to-amber-950/60' },
-  { letter: 'Z', name: 'Zebra', emoji: '🦓', sound: 'Z says zzz for Zippy Zebra! Gallop with zigzag stripes!', color: 'text-slate-800', borderCol: 'border-slate-700', bgGrad: 'from-slate-100 to-zinc-200 dark:from-slate-900 dark:to-zinc-800' },
+  { letter: 'A', name: 'Alligator', emoji: '🐊', sound: 'A says ah for Alligator! Chomp chomp!', phoneme: '/æ/ /æ/', mouthGuide: 'Open your mouth wide like taking a big bite of an apple!', onomatopoeia: 'CHOMP CHOMP!', soundFxKey: 'roar', color: 'text-emerald-600', borderCol: 'border-emerald-500', bgGrad: 'from-emerald-100 to-teal-100 dark:from-emerald-950/60 dark:to-teal-950/60' },
+  { letter: 'B', name: 'Bear', emoji: '🐻', sound: 'B says buh for Big Bear! Grrr!', phoneme: '/b/ /b/', mouthGuide: 'Press your lips together and pop them open!', onomatopoeia: 'GRRR!', soundFxKey: 'bear', color: 'text-amber-700', borderCol: 'border-amber-600', bgGrad: 'from-amber-100 to-orange-100 dark:from-amber-950/60 dark:to-orange-950/60' },
+  { letter: 'C', name: 'Cat', emoji: '🐱', sound: 'C says kuh for Cute Cat! Meow meow!', phoneme: '/k/ /k/', mouthGuide: 'Raise the back of your tongue to the roof of your mouth!', onomatopoeia: 'MEOW MEOW!', soundFxKey: 'cat', color: 'text-purple-600', borderCol: 'border-purple-500', bgGrad: 'from-purple-100 to-pink-100 dark:from-purple-950/60 dark:to-pink-950/60' },
+  { letter: 'D', name: 'Duck', emoji: '🦆', sound: 'D says duh for Dancing Duck! Quack quack!', phoneme: '/d/ /d/', mouthGuide: 'Tap the tip of your tongue behind your front teeth!', onomatopoeia: 'QUACK QUACK!', soundFxKey: 'duck', color: 'text-yellow-600', borderCol: 'border-yellow-500', bgGrad: 'from-yellow-100 to-amber-100 dark:from-yellow-950/60 dark:to-amber-950/60' },
+  { letter: 'E', name: 'Elephant', emoji: '🐘', sound: 'E says eh for Elephant! Pawoo!', phoneme: '/ɛ/ /ɛ/', mouthGuide: 'Smile gently and open your mouth half way!', onomatopoeia: 'PAWOO!', soundFxKey: 'roar', color: 'text-sky-600', borderCol: 'border-sky-500', bgGrad: 'from-sky-100 to-blue-100 dark:from-sky-950/60 dark:to-blue-950/60' },
+  { letter: 'F', name: 'Frog', emoji: '🐸', sound: 'F says fff for Frog! Ribbit ribbit hop!', phoneme: '/f/ /f/', mouthGuide: 'Touch your top teeth to your bottom lip and blow air!', onomatopoeia: 'RIBBIT HOP!', soundFxKey: 'frog', color: 'text-green-600', borderCol: 'border-green-500', bgGrad: 'from-green-100 to-lime-100 dark:from-green-950/60 dark:to-lime-950/60' },
+  { letter: 'G', name: 'Giraffe', emoji: '🦒', sound: 'G says guh for Giraffe! Munching tall leaves!', phoneme: '/ɡ/ /ɡ/', mouthGuide: 'Gently make a gulping sound at the back of your throat!', onomatopoeia: 'MUNCH MUNCH!', soundFxKey: 'boing', color: 'text-orange-600', borderCol: 'border-orange-500', bgGrad: 'from-orange-100 to-amber-100 dark:from-orange-950/60 dark:to-amber-950/60' },
+  { letter: 'H', name: 'Happy Lion', emoji: '🦁', sound: 'H says hah for Happy Lion! Rawr with a smile!', phoneme: '/h/ /h/', mouthGuide: 'Breathe out warm soft air like laughing softly!', onomatopoeia: 'RAWR!', soundFxKey: 'lion', color: 'text-rose-600', borderCol: 'border-rose-500', bgGrad: 'from-rose-100 to-pink-100 dark:from-rose-950/60 dark:to-pink-950/60' },
+  { letter: 'I', name: 'Iguana', emoji: '🦎', sound: 'I says ih for Green Iguana! Slither slither!', phoneme: '/ɪ/ /ɪ/', mouthGuide: 'Make a little smile and lift your tongue up!', onomatopoeia: 'SLITHER!', soundFxKey: 'boing', color: 'text-teal-600', borderCol: 'border-teal-500', bgGrad: 'from-teal-100 to-emerald-100 dark:from-teal-950/60 dark:to-emerald-950/60' },
+  { letter: 'J', name: 'Jaguar', emoji: '🐆', sound: 'J says juh for Speedy Jaguar! Zoom zoom!', phoneme: '/dʒ/ /dʒ/', mouthGuide: 'Pucker your lips slightly and pop the sound out!', onomatopoeia: 'ZOOM ZOOM!', soundFxKey: 'roar', color: 'text-amber-600', borderCol: 'border-amber-500', bgGrad: 'from-amber-100 to-yellow-100 dark:from-amber-950/60 dark:to-yellow-950/60' },
+  { letter: 'K', name: 'Kangaroo', emoji: '🦘', sound: 'K says kuh for Kangaroo! Boing boing hop!', phoneme: '/k/ /k/', mouthGuide: 'Click the back of your tongue firmly!', onomatopoeia: 'BOING HOP!', soundFxKey: 'kangaroo', color: 'text-orange-600', borderCol: 'border-orange-500', bgGrad: 'from-orange-100 to-rose-100 dark:from-orange-950/60 dark:to-rose-950/60' },
+  { letter: 'L', name: 'Llama', emoji: '🦙', sound: 'L says lll for Lovely Llama! Trot trot trot!', phoneme: '/l/ /l/', mouthGuide: 'Press the tip of your tongue behind your top front teeth!', onomatopoeia: 'TROT TROT!', soundFxKey: 'boing', color: 'text-fuchsia-600', borderCol: 'border-fuchsia-500', bgGrad: 'from-fuchsia-100 to-pink-100 dark:from-fuchsia-950/60 dark:to-pink-950/60' },
+  { letter: 'M', name: 'Monkey', emoji: '🐒', sound: 'M says mm for Silly Monkey! Ooh ooh aah aah!', phoneme: '/m/ /m/', mouthGuide: 'Close your lips tight and hum a warm sound!', onomatopoeia: 'OOH OOH AAH!', soundFxKey: 'boing', color: 'text-amber-800', borderCol: 'border-amber-700', bgGrad: 'from-amber-100 to-yellow-100 dark:from-amber-950/60 dark:to-yellow-950/60' },
+  { letter: 'N', name: 'Narwhal', emoji: '🦛', sound: 'N says nnn for Ocean Narwhal! Splash in the waves!', phoneme: '/n/ /n/', mouthGuide: 'Open your lips gently and push air out through your nose!', onomatopoeia: 'SPLASH SPLASH!', soundFxKey: 'boing', color: 'text-cyan-600', borderCol: 'border-cyan-500', bgGrad: 'from-cyan-100 to-blue-100 dark:from-cyan-950/60 dark:to-blue-950/60' },
+  { letter: 'O', name: 'Wise Owl', emoji: '🦉', sound: 'O says ah for Wise Owl! Hoot hoot at night!', phoneme: '/ɒ/ /ɒ/', mouthGuide: 'Make a round circle with your lips!', onomatopoeia: 'HOOT HOOT!', soundFxKey: 'boing', color: 'text-indigo-600', borderCol: 'border-indigo-500', bgGrad: 'from-indigo-100 to-purple-100 dark:from-indigo-950/60 dark:to-purple-950/60' },
+  { letter: 'P', name: 'Penguin', emoji: '🐧', sound: 'P says puh for Penguin! Waddle waddle on ice!', phoneme: '/p/ /p/', mouthGuide: 'Press your lips together and puff out a gentle burst of air!', onomatopoeia: 'WADDLE WADDLE!', soundFxKey: 'boing', color: 'text-blue-600', borderCol: 'border-blue-500', bgGrad: 'from-blue-100 to-sky-100 dark:from-blue-950/60 dark:to-sky-950/60' },
+  { letter: 'Q', name: 'Quick Quail', emoji: '🪶', sound: 'Q says kwuh for Quick Quail! Flap flutter!', phoneme: '/kw/ /kw/', mouthGuide: 'Start with your lips rounded then open them quick!', onomatopoeia: 'FLAP FLUTTER!', soundFxKey: 'boing', color: 'text-violet-600', borderCol: 'border-violet-500', bgGrad: 'from-violet-100 to-indigo-100 dark:from-violet-950/60 dark:to-indigo-950/60' },
+  { letter: 'R', name: 'Rabbit', emoji: '🐰', sound: 'R says rrr for Rapid Rabbit! Hop hop hop fast!', phoneme: '/r/ /r/', mouthGuide: 'Curl the tip of your tongue slightly back!', onomatopoeia: 'HOP HOP HOP!', soundFxKey: 'boing', color: 'text-pink-600', borderCol: 'border-pink-500', bgGrad: 'from-pink-100 to-rose-100 dark:from-pink-950/60 dark:to-rose-950/60' },
+  { letter: 'S', name: 'Snake', emoji: '🐍', sound: 'S says sss for Silly Snake! Hiss hiss in the grass!', phoneme: '/s/ /s/', mouthGuide: 'Keep your teeth close together and hiss air out softly!', onomatopoeia: 'HISS HISS!', soundFxKey: 'boing', color: 'text-emerald-700', borderCol: 'border-emerald-600', bgGrad: 'from-emerald-100 to-green-100 dark:from-emerald-950/60 dark:to-green-950/60' },
+  { letter: 'T', name: 'Tiger', emoji: '🐯', sound: 'T says tuh for Terrific Tiger! Roar in the jungle!', phoneme: '/t/ /t/', mouthGuide: 'Tap your tongue tip behind top teeth and release!', onomatopoeia: 'ROAR!', soundFxKey: 'tiger', color: 'text-orange-700', borderCol: 'border-orange-600', bgGrad: 'from-orange-100 to-amber-100 dark:from-orange-950/60 dark:to-amber-950/60' },
+  { letter: 'U', name: 'Unicorn', emoji: '🦄', sound: 'U says uh for Unique Unicorn! Magic sparkle wishes!', phoneme: '/ʌ/ /ʌ/', mouthGuide: 'Relax your mouth and say a warm happy sound!', onomatopoeia: 'SPARKLE!', soundFxKey: 'boing', color: 'text-purple-600', borderCol: 'border-purple-500', bgGrad: 'from-purple-100 to-pink-100 dark:from-purple-950/60 dark:to-pink-950/60' },
+  { letter: 'V', name: 'Vulture', emoji: '🦇', sound: 'V says vvv for Velvet Bat! Flap wings in flight!', phoneme: '/v/ /v/', mouthGuide: 'Touch top teeth to bottom lip and buzz softly!', onomatopoeia: 'FLAP WINGS!', soundFxKey: 'boing', color: 'text-slate-700', borderCol: 'border-slate-600', bgGrad: 'from-slate-100 to-indigo-100 dark:from-slate-900 dark:to-indigo-950/60' },
+  { letter: 'W', name: 'Whale', emoji: '🐳', sound: 'W says wuh for Wonderful Whale! Big ocean spout!', phoneme: '/w/ /w/', mouthGuide: 'Make a little tight circle with your lips then open!', onomatopoeia: 'OCEAN SPOUT!', soundFxKey: 'boing', color: 'text-sky-700', borderCol: 'border-sky-600', bgGrad: 'from-sky-100 to-cyan-100 dark:from-sky-950/60 dark:to-cyan-950/60' },
+  { letter: 'X', name: 'Fox', emoji: '🦊', sound: 'X says ks for Clever Fox! Tip toe tip toe quiet!', phoneme: '/ks/ /ks/', mouthGuide: 'Say a little k sound followed by a soft s sound!', onomatopoeia: 'TIP TOE!', soundFxKey: 'boing', color: 'text-amber-700', borderCol: 'border-amber-600', bgGrad: 'from-amber-100 to-orange-100 dark:from-amber-950/60 dark:to-orange-950/60' },
+  { letter: 'Y', name: 'Yak', emoji: '🐂', sound: 'Y says yuh for Yummy Yak! Strong stomp on mountain!', phoneme: '/j/ /j/', mouthGuide: 'Smile wide and raise the middle of your tongue!', onomatopoeia: 'STOMP STOMP!', soundFxKey: 'boing', color: 'text-stone-700', borderCol: 'border-stone-600', bgGrad: 'from-stone-100 to-amber-100 dark:from-stone-900 dark:to-amber-950/60' },
+  { letter: 'Z', name: 'Zebra', emoji: 'ZB', sound: 'Z says zzz for Zippy Zebra! Gallop with zigzag stripes!', phoneme: '/z/ /z/', mouthGuide: 'Buzz your voice with teeth close together like a bee!', onomatopoeia: 'ZIG ZAG GALLOP!', soundFxKey: 'boing', color: 'text-slate-800', borderCol: 'border-slate-700', bgGrad: 'from-slate-100 to-zinc-200 dark:from-slate-900 dark:to-zinc-800' },
 ];
 
 const SHAPE_PALETTE = [
@@ -85,10 +94,18 @@ export const KindergartenHub: React.FC = () => {
   const [isTourRunning, setIsTourRunning] = useState(false);
   const [activeTourIndex, setActiveTourIndex] = useState<number | null>(null);
   const [activeFilter, setActiveFilter] = useState<'all' | 'A-G' | 'H-N' | 'O-T' | 'U-Z'>('all');
+  const [spotlightModalOpen, setSpotlightModalOpen] = useState(false);
+  const [spotlightCard, setSpotlightCard] = useState<PhonicsCard | null>(null);
+  const [voiceMood, setVoiceMood] = useState<'happy' | 'singing' | 'excited'>('excited');
+
+  // Quiz Mini Game State
+  const [quizMode, setQuizMode] = useState(false);
+  const [quizTarget, setQuizTarget] = useState<PhonicsCard | null>(null);
+  const [quizScore, setQuizScore] = useState(0);
+
   const isCancelledRef = useRef(false);
   const cardRefs = useRef<(HTMLButtonElement | null)[]>([]);
 
-  // Cleanup on unmount
   useEffect(() => {
     return () => {
       isCancelledRef.current = true;
@@ -102,22 +119,53 @@ export const KindergartenHub: React.FC = () => {
       `Rawr! You're a brilliant little star, ${activeStudent.name}!`,
       `Let's count numbers, trace glowing letters, and sing nursery rhymes!`,
       `You have ${activeStudent.stars} stars in your treasure jar! Super work!`,
-      `Tap "Start A to Z Tour" to hear the whole alphabet safari one by one!`,
+      `Tap "Play A to Z Tour" to hear the whole alphabet safari one by one!`,
     ];
     const picked = phrases[Math.floor(Math.random() * phrases.length)];
     setMascotBubbleText(picked);
-    readAloud(picked);
+    speakText(picked, { mood: 'excited' });
+  };
+
+  const playExpressivePhonics = (card: PhonicsCard, moodOverride?: 'happy' | 'singing' | 'excited') => {
+    const currentMood = moodOverride || voiceMood;
+
+    // First trigger synthesized Web Audio animal sound effect if available
+    sounds.playAnimalSound(card.soundFxKey);
+
+    // Speak phonics with expressive pitch & tone
+    speakText(card.sound, { mood: currentMood, pitch: currentMood === 'singing' ? 1.45 : 1.3 });
   };
 
   const handleCardTap = (card: PhonicsCard, index: number) => {
-    // If auto tour is active, stop it
+    if (quizMode && quizTarget) {
+      // Handle quiz tap
+      if (card.letter === quizTarget.letter) {
+        sounds.playCelebration();
+        confetti({ particleCount: 50, spread: 60, origin: { y: 0.6 } });
+        addStars(15);
+        setQuizScore((s) => s + 1);
+        const victoryMsg = `Hooray! Excellent! You found ${card.name}! +15 Stars!`;
+        setMascotBubbleText(victoryMsg);
+        speakText(victoryMsg, { mood: 'excited' });
+        // Pick next quiz target after brief delay
+        setTimeout(startNewQuizRound, 2000);
+      } else {
+        sounds.playGentleBoing();
+        const hintMsg = `That's ${card.name}! Try finding ${quizTarget.name} for letter ${quizTarget.letter}!`;
+        setMascotBubbleText(hintMsg);
+        speakText(hintMsg, { mood: 'happy' });
+      }
+      return;
+    }
+
     if (isTourRunning) {
       stopAutoTour();
     }
-    sounds.playPop();
     setActiveTourIndex(index);
+    setSpotlightCard(card);
+    setSpotlightModalOpen(true);
     setMascotBubbleText(card.sound);
-    readAloud(card.sound);
+    playExpressivePhonics(card);
     addStars(5);
   };
 
@@ -126,31 +174,28 @@ export const KindergartenHub: React.FC = () => {
     sounds.playStarChime();
     setIsTourRunning(true);
     isCancelledRef.current = false;
-    setActiveFilter('all'); // Expand all letters so all are visible
+    setActiveFilter('all');
 
     for (let i = startIndex; i < PHONICS_CARDS_A_TO_Z.length; i++) {
       if (isCancelledRef.current) break;
 
       setActiveTourIndex(i);
       const card = PHONICS_CARDS_A_TO_Z[i];
+      setSpotlightCard(card);
       setMascotBubbleText(card.sound);
 
-      // Play soft pop sound
-      sounds.playPop();
+      // Play audio sound & speak expressively
+      playExpressivePhonics(card, 'excited');
 
-      // Read aloud the letter phonics sound
-      readAloud(card.sound);
-
-      // Award stars for each letter covered!
       addStars(3);
 
-      // Scroll into view gently if needed
+      // Scroll card gently into view
       if (cardRefs.current[i]) {
         cardRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       }
 
-      // Pacing delay between letters (2.8 seconds)
-      await new Promise((res) => setTimeout(res, 2800));
+      // Pacing delay between letters
+      await new Promise((res) => setTimeout(res, 3000));
     }
 
     if (!isCancelledRef.current) {
@@ -158,13 +203,13 @@ export const KindergartenHub: React.FC = () => {
       setActiveTourIndex(null);
       sounds.playCelebration();
       confetti({
-        particleCount: 100,
-        spread: 80,
-        origin: { y: 0.6 },
+        particleCount: 120,
+        spread: 90,
+        origin: { y: 0.5 },
       });
       const grandFinale = `Hooray! Fantastic job ${activeStudent.name}! You completed the entire A to Z Phonics Tour! Here are 50 bonus stars!`;
       setMascotBubbleText(grandFinale);
-      readAloud(grandFinale);
+      speakText(grandFinale, { mood: 'excited' });
       addStars(50);
     }
   };
@@ -176,20 +221,41 @@ export const KindergartenHub: React.FC = () => {
     sounds.playPop();
   };
 
+  // Quiz Mode Starter
+  const startNewQuizRound = () => {
+    const randomCard = PHONICS_CARDS_A_TO_Z[Math.floor(Math.random() * PHONICS_CARDS_A_TO_Z.length)];
+    setQuizTarget(randomCard);
+    const promptMsg = `Can you find the animal that starts with letter ${randomCard.letter}? ${randomCard.phoneme}?`;
+    setMascotBubbleText(promptMsg);
+    speakText(promptMsg, { mood: 'excited' });
+  };
+
+  const toggleQuizMode = () => {
+    sounds.playPop();
+    if (!quizMode) {
+      setQuizMode(true);
+      startNewQuizRound();
+    } else {
+      setQuizMode(false);
+      setQuizTarget(null);
+      setMascotBubbleText(`Hi ${activeStudent.name.split(' ')[0]}! Tap any animal card to explore!`);
+    }
+  };
+
   const handleShapeTap = (shape: typeof SHAPE_PALETTE[0]) => {
     sounds.playPop();
-    readAloud(shape.phrase);
+    speakText(shape.phrase, { mood: 'excited' });
     if (!tappedShapes.includes(shape.id)) {
       setTappedShapes((prev) => [...prev, shape.id]);
       addStars(10);
       if (tappedShapes.length + 1 === SHAPE_PALETTE.length) {
         sounds.playCelebration();
         confetti({
-          particleCount: 70,
-          spread: 70,
-          origin: { y: 0.6 },
+          particleCount: 80,
+          spread: 80,
+          origin: { y: 0.5 },
         });
-        readAloud("Hooray! You found all the magical shapes! Super job!");
+        speakText("Hooray! You found all the magical shapes! Super job!", { mood: 'excited' });
       }
     }
   };
@@ -197,8 +263,8 @@ export const KindergartenHub: React.FC = () => {
   const handleClaimDiploma = () => {
     sounds.playCelebration();
     confetti({
-      particleCount: 80,
-      spread: 80,
+      particleCount: 90,
+      spread: 85,
       origin: { y: 0.5 },
     });
     awardCertificate({
@@ -211,14 +277,13 @@ export const KindergartenHub: React.FC = () => {
     });
   };
 
-  // Filter letters based on active group
   const filteredCards = PHONICS_CARDS_A_TO_Z.filter((card) => {
     const letterCode = card.letter.charCodeAt(0);
-    if (activeFilter === 'A-G') return letterCode >= 65 && letterCode <= 71; // A to G
-    if (activeFilter === 'H-N') return letterCode >= 72 && letterCode <= 78; // H to N
-    if (activeFilter === 'O-T') return letterCode >= 79 && letterCode <= 84; // O to T
-    if (activeFilter === 'U-Z') return letterCode >= 85 && letterCode <= 90; // U to Z
-    return true; // 'all'
+    if (activeFilter === 'A-G') return letterCode >= 65 && letterCode <= 71;
+    if (activeFilter === 'H-N') return letterCode >= 72 && letterCode <= 78;
+    if (activeFilter === 'O-T') return letterCode >= 79 && letterCode <= 84;
+    if (activeFilter === 'U-Z') return letterCode >= 85 && letterCode <= 90;
+    return true;
   });
 
   return (
@@ -229,12 +294,11 @@ export const KindergartenHub: React.FC = () => {
         <div className="absolute -bottom-6 left-1/3 w-36 h-36 bg-amber-400/30 rounded-full blur-2xl pointer-events-none" />
 
         <div className="flex flex-col lg:flex-row items-center justify-between gap-6 relative z-10">
-          {/* Left: Mascot & Speech Balloon */}
           <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-left">
             <div
               onClick={handleMascotTap}
               className="relative cursor-pointer group select-none shrink-0"
-              title="Tap me to hear a cheerful message!"
+              title="Tap Leo to hear cheerful messages!"
             >
               <div className="w-28 h-28 sm:w-32 sm:h-32 rounded-[36px] bg-white shadow-xl flex items-center justify-center text-7xl transform group-hover:scale-110 group-active:scale-95 transition-transform border-4 border-amber-400 ring-8 ring-white/40">
                 <span className="animate-soft-bounce">🦁</span>
@@ -252,7 +316,7 @@ export const KindergartenHub: React.FC = () => {
                     <span>Kindergarten Adventure</span>
                   </span>
                   <button
-                    onClick={() => readAloud(mascotBubbleText)}
+                    onClick={() => speakText(mascotBubbleText, { mood: 'excited' })}
                     className="p-1.5 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-slate-800 text-amber-800 dark:text-amber-300 transition"
                     title="Read speech"
                   >
@@ -266,12 +330,11 @@ export const KindergartenHub: React.FC = () => {
             </div>
           </div>
 
-          {/* Right: Star Treasure Jar & Star Diploma Button */}
           <div className="flex flex-col sm:flex-row items-center gap-4">
             <div
               onClick={() => {
                 sounds.playStarChime();
-                readAloud(`You have ${activeStudent.stars} shiny gold stars in your treasure jar! Keep playing to collect more!`);
+                speakText(`You have ${activeStudent.stars} shiny gold stars in your treasure jar! Keep playing to collect more!`, { mood: 'excited' });
               }}
               className="flex items-center gap-3 px-5 py-3.5 rounded-[28px] bg-white/95 dark:bg-slate-900/90 backdrop-blur-md shadow-lg border-3 border-amber-300 dark:border-slate-700 cursor-pointer hover:scale-105 active:scale-95 transition-all"
             >
@@ -300,7 +363,7 @@ export const KindergartenHub: React.FC = () => {
         </div>
       </div>
 
-      {/* 2. 🗺️ THE KINDERGARTEN ADVENTURE QUEST PATH (Game-World Islands) */}
+      {/* 2. 🗺️ THE KINDERGARTEN ADVENTURE QUEST PATH */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -410,7 +473,7 @@ export const KindergartenHub: React.FC = () => {
         </div>
       </div>
 
-      {/* 3. 🦁 COMPLETE A TO Z ANIMAL PHONICS ZOO WITH CONTINUOUS READING TOUR */}
+      {/* 3. 🦁 COMPLETE A TO Z ANIMAL PHONICS ZOO WITH EXPRESSIVE VOICE & AUTO TOUR */}
       <div className="p-6 md:p-8 rounded-[36px] bg-white dark:bg-slate-900 border-3 border-amber-200 dark:border-amber-800 shadow-sm relative">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 mb-6">
           <div>
@@ -421,12 +484,25 @@ export const KindergartenHub: React.FC = () => {
               </h3>
             </div>
             <p className="text-xs sm:text-sm font-bold text-slate-500 mt-1">
-              Tap any letter card, or tap <strong>"Play A to Z Tour"</strong> to hear them read one by one! (+5 Stars each)
+              Tap any letter card, or tap <strong>"Play A to Z Tour"</strong> to hear them read one by one!
             </p>
           </div>
 
-          {/* Action Buttons: Auto-Play Tour & Guide */}
           <div className="flex flex-wrap items-center gap-2.5">
+            {/* Find Animal Quiz Mode Toggle */}
+            <button
+              onClick={toggleQuizMode}
+              className={`flex items-center gap-2 px-4 py-3 rounded-2xl text-xs font-black transition cursor-pointer border-b-4 ${
+                quizMode
+                  ? 'bg-rose-500 hover:bg-rose-600 text-white border-rose-800 shadow-md'
+                  : 'bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 text-amber-900 dark:text-amber-200 border-amber-300 dark:border-amber-800'
+              }`}
+            >
+              <HelpCircle className="w-4 h-4" />
+              <span>{quizMode ? 'Exit Quiz Mode' : '🎯 Find the Animal Quiz!'}</span>
+            </button>
+
+            {/* Auto-Play Tour */}
             {!isTourRunning ? (
               <button
                 onClick={() => startContinuousReadingTour(0)}
@@ -444,14 +520,38 @@ export const KindergartenHub: React.FC = () => {
                 <span>Pause Safari Tour ⏸️</span>
               </button>
             )}
+          </div>
+        </div>
 
-            <button
-              onClick={() => readAloud('Welcome to the Animal Phonics Zoo! Tap on any letter to hear its sound, or press Play A to Z Tour to listen to the whole alphabet together!')}
-              className="flex items-center gap-1.5 px-4 py-3 rounded-2xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-950 text-amber-900 dark:text-amber-200 text-xs font-black transition cursor-pointer"
-            >
-              <Volume2 className="w-4 h-4" />
-              <span className="hidden sm:inline">Hear Zoo Guide</span>
-            </button>
+        {/* Expressive Voice Mood Switcher */}
+        <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between mb-4 flex-wrap gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+            <Smile className="w-4 h-4 text-amber-500" />
+            <span>Voice Expression:</span>
+          </div>
+
+          <div className="flex gap-1.5">
+            {[
+              { id: 'excited', label: '😃 Cheerful & Bouncy' },
+              { id: 'singing', label: '🎵 Musical Melody' },
+              { id: 'happy', label: '😊 Gentle & Slow' },
+            ].map((m) => (
+              <button
+                key={m.id}
+                onClick={() => {
+                  sounds.playPop();
+                  setVoiceMood(m.id as any);
+                  speakText(`Voice set to ${m.label}!`, { mood: m.id as any });
+                }}
+                className={`px-3 py-1 rounded-xl text-xs font-bold transition ${
+                  voiceMood === m.id
+                    ? 'bg-amber-400 text-amber-950 font-black shadow-sm'
+                    : 'bg-white dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100'
+                }`}
+              >
+                {m.label}
+              </button>
+            ))}
           </div>
         </div>
 
@@ -481,7 +581,7 @@ export const KindergartenHub: React.FC = () => {
           ))}
         </div>
 
-        {/* 26 Complete Phonics Cards Grid */}
+        {/* 26 Complete Phonics Cards Grid with Dynamic Wiggle & Hover Animations */}
         <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-9 gap-3.5">
           {filteredCards.map((card) => {
             const originalIndex = PHONICS_CARDS_A_TO_Z.findIndex((c) => c.letter === card.letter);
@@ -496,18 +596,17 @@ export const KindergartenHub: React.FC = () => {
                 onClick={() => handleCardTap(card, originalIndex)}
                 className={`p-3.5 sm:p-4 rounded-[26px] bg-gradient-to-b ${card.bgGrad} border-3 ${card.borderCol} flex flex-col items-center text-center shadow-md transition-all cursor-pointer group relative overflow-hidden ${
                   isCurrentlyActive
-                    ? 'scale-115 ring-4 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900 shadow-2xl z-20 animate-soft-bounce'
-                    : 'hover:scale-105 active:scale-95'
+                    ? 'scale-115 ring-4 ring-amber-400 ring-offset-2 dark:ring-offset-slate-900 shadow-2xl z-20 animate-bounce'
+                    : 'hover:scale-110 hover:-translate-y-1 hover:rotate-2 active:scale-95'
                 }`}
               >
-                {/* Active Speaking Indicator */}
                 {isCurrentlyActive && (
                   <span className="absolute top-1.5 right-1.5 text-xs animate-ping">
                     🔊
                   </span>
                 )}
 
-                <span className="text-4xl sm:text-5xl mb-1 filter drop-shadow-sm group-hover:scale-120 transition-transform">
+                <span className="text-4xl sm:text-5xl mb-1 filter drop-shadow-md group-hover:scale-125 transition-transform">
                   {card.emoji}
                 </span>
                 <span className={`text-xl sm:text-2xl font-black font-fun ${card.color}`}>
@@ -546,7 +645,65 @@ export const KindergartenHub: React.FC = () => {
         )}
       </div>
 
-      {/* 4. ✨ SHAPE & COLOR MAGIC COLLECTOR */}
+      {/* 4. ANIMATED SPOTLIGHT STAGE MODAL (Focus View when any card is tapped) */}
+      {spotlightModalOpen && spotlightCard && (
+        <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 animate-fadeIn">
+          <div className="relative w-full max-w-lg bg-white dark:bg-slate-900 rounded-[40px] border-4 border-amber-400 shadow-2xl p-6 sm:p-8 text-center overflow-hidden">
+            {/* Close button */}
+            <button
+              onClick={() => setSpotlightModalOpen(false)}
+              className="absolute top-4 right-4 w-10 h-10 rounded-full bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center transition cursor-pointer"
+            >
+              <X className="w-5 h-5" />
+            </button>
+
+            {/* Giant Animated Dancing Emoji */}
+            <div className="w-32 h-32 mx-auto rounded-[36px] bg-gradient-to-tr from-amber-200 via-rose-200 to-indigo-200 dark:from-amber-950 dark:to-indigo-950 flex items-center justify-center text-8xl shadow-inner border-4 border-amber-300 mb-4 select-none">
+              <span className="animate-bounce">{spotlightCard.emoji}</span>
+            </div>
+
+            <span className="text-xs font-black uppercase tracking-widest text-amber-600 dark:text-amber-400 bg-amber-100 dark:bg-amber-950/80 px-3 py-1 rounded-full">
+              Phonics Spotlight Stage
+            </span>
+
+            <h2 className={`text-4xl font-black font-fun my-2 ${spotlightCard.color}`}>
+              {spotlightCard.letter} {spotlightCard.letter.toLowerCase()} · {spotlightCard.name}
+            </h2>
+
+            {/* Phoneme Sound & Onomatopoeia */}
+            <div className="flex items-center justify-center gap-3 my-3">
+              <span className="px-3 py-1 rounded-xl bg-purple-100 dark:bg-purple-950 text-purple-700 dark:text-purple-300 font-black text-lg font-mono">
+                {spotlightCard.phoneme}
+              </span>
+              <span className="px-3 py-1 rounded-xl bg-rose-100 dark:bg-rose-950 text-rose-700 dark:text-rose-300 font-black text-sm">
+                {spotlightCard.onomatopoeia}
+              </span>
+            </div>
+
+            {/* Mouth Shape Guide */}
+            <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-700 dark:text-slate-300 my-4 text-left flex items-start gap-2.5">
+              <span className="text-2xl">👄</span>
+              <div>
+                <span className="font-black text-amber-600 dark:text-amber-400 block mb-0.5">
+                  How to make this sound:
+                </span>
+                <span>{spotlightCard.mouthGuide}</span>
+              </div>
+            </div>
+
+            {/* Replay Sound Button */}
+            <button
+              onClick={() => playExpressivePhonics(spotlightCard)}
+              className="w-full py-4 rounded-2xl bg-gradient-to-r from-amber-400 to-orange-500 hover:from-amber-500 hover:to-orange-600 text-white font-black text-base shadow-lg border-b-4 border-amber-700 active:border-b-0 active:translate-y-1 transition-all flex items-center justify-center gap-2 cursor-pointer"
+            >
+              <Volume2 className="w-5 h-5" />
+              <span>Listen Again with Expressive Voice 🔊</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* 5. ✨ SHAPE & COLOR MAGIC COLLECTOR */}
       <div className="p-6 md:p-8 rounded-[36px] bg-white dark:bg-slate-900 border-3 border-indigo-200 dark:border-indigo-800 shadow-sm">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
           <div>

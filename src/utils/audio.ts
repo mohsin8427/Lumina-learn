@@ -138,27 +138,97 @@ class SoundEngine {
       // Ignore
     }
   }
+
+  // Animal sound effects using Web Audio API
+  public playAnimalSound(type: string) {
+    if (!this.enabled) return;
+    try {
+      this.initCtx();
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+
+      if (type === 'roar' || type === 'lion' || type === 'tiger' || type === 'bear') {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(140, now);
+        osc.frequency.exponentialRampToValueAtTime(70, now + 0.4);
+        gain.gain.setValueAtTime(0.25, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.5);
+      } else if (type === 'quack' || type === 'duck') {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(320, now);
+        osc.frequency.exponentialRampToValueAtTime(220, now + 0.15);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.22);
+      } else if (type === 'meow' || type === 'cat') {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(350, now);
+        osc.frequency.exponentialRampToValueAtTime(650, now + 0.18);
+        osc.frequency.exponentialRampToValueAtTime(450, now + 0.35);
+        gain.gain.setValueAtTime(0.15, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.4);
+      } else if (type === 'boing' || type === 'kangaroo' || type === 'frog') {
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(180, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.25);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.28);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.3);
+      } else {
+        this.playStarChime();
+      }
+    } catch {
+      // Ignore
+    }
+  }
 }
 
 export const sounds = new SoundEngine();
 
-// Speech Synthesis for Non-Reader friendly vocal guidance
-export function speakText(text: string, rate: number = 0.95) {
+// Expressive Speech Synthesis tailored for children
+export function speakText(text: string, options: { rate?: number; pitch?: number; mood?: 'happy' | 'singing' | 'excited' } = {}) {
   if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
     return;
   }
   try {
     window.speechSynthesis.cancel(); // Stop prior narration
+
     const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = rate; // slightly friendly slower pace for young children
-    utterance.pitch = 1.15; // slightly higher warm pitch
+    const mood = options.mood || 'happy';
+
+    // Expressive pitch & pacing options
+    utterance.rate = options.rate || (mood === 'excited' ? 1.05 : 0.9); // Cheerful pacing
+    utterance.pitch = options.pitch || (mood === 'singing' ? 1.45 : mood === 'excited' ? 1.35 : 1.25); // Bright warm pitch
     utterance.lang = 'en-US';
 
-    // Try finding an English female or friendly voice if available
+    // Try finding an English female or expressive friendly voice if available
     const voices = window.speechSynthesis.getVoices();
     const friendlyVoice = voices.find(
-      (v) => v.lang.startsWith('en') && (v.name.includes('Natural') || v.name.includes('Female') || v.name.includes('Google') || v.name.includes('Samantha'))
-    );
+      (v) => v.lang.startsWith('en') && (v.name.includes('Natural') || v.name.includes('Google') || v.name.includes('Samantha') || v.name.includes('Victoria') || v.name.includes('Karen') || v.name.includes('Female'))
+    ) || voices.find((v) => v.lang.startsWith('en'));
+
     if (friendlyVoice) {
       utterance.voice = friendlyVoice;
     }
