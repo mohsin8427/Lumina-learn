@@ -236,31 +236,57 @@ export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
       {/* 1. Pre-Primary Mode */}
       {grade === 'pre-primary' && (
         <div className="flex flex-col items-center justify-center py-6">
-          <div className="text-lg font-bold text-slate-700 dark:text-slate-300 mb-4">
-            Goal: Pop <span className="text-3xl text-amber-500 font-black">{targetCount}</span> Stars
-            (Popped: {poppedBubbles.length})
+          <div className="flex items-center gap-3 p-4 px-6 rounded-[28px] bg-gradient-to-r from-amber-100 to-yellow-200 dark:from-amber-950 dark:to-yellow-950/60 border-2 border-amber-300 dark:border-amber-700 shadow-sm mb-6">
+            <span className="text-3xl animate-bounce">🦁</span>
+            <div className="text-center sm:text-left">
+              <span className="text-xs font-black uppercase tracking-wider text-amber-800 dark:text-amber-300 block">
+                Leo's Counting Quest
+              </span>
+              <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white font-fun">
+                Pop <span className="text-3xl text-amber-600 font-black">{targetCount}</span> Bubbles!
+                <span className="text-sm font-bold text-slate-600 dark:text-slate-400 ml-2">
+                  (Popped: {poppedBubbles.length}/{targetCount})
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-4 md:gap-6 p-6 bg-sky-50 dark:bg-slate-800/60 rounded-3xl border border-sky-100 dark:border-slate-700 w-full max-w-lg">
-            {Array.from({ length: 8 }).map((_, idx) => {
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4 md:gap-5 p-6 bg-sky-50 dark:bg-slate-800/80 rounded-[36px] border-3 border-sky-200 dark:border-slate-700 w-full max-w-xl shadow-inner">
+            {[
+              { id: 0, color: 'from-[#FF70A6] to-[#E05780]', border: 'border-[#C43867]', icon: '⭐' },
+              { id: 1, color: 'from-[#FF9F1C] to-[#F3722C]', border: 'border-[#C95318]', icon: '🌟' },
+              { id: 2, color: 'from-[#FFD166] to-[#FFB703]', border: 'border-[#FB8500]', icon: '✨' },
+              { id: 3, color: 'from-[#06D6A0] to-[#049A70]', border: 'border-[#026C4E]', icon: '🎈' },
+              { id: 4, color: 'from-[#70D6FF] to-[#38B6FF]', border: 'border-[#0096C7]', icon: '🫧' },
+              { id: 5, color: 'from-[#9D4EDD] to-[#7B2CBF]', border: 'border-[#5A189A]', icon: '⭐' },
+              { id: 6, color: 'from-[#FF5964] to-[#E03A46]', border: 'border-[#B7232E]', icon: '🌟' },
+              { id: 7, color: 'from-[#3A86FF] to-[#0056D2]', border: 'border-[#003B99]', icon: '🎈' },
+            ].map((bubble, idx) => {
               const isPopped = poppedBubbles.includes(idx);
+              const popIndex = poppedBubbles.indexOf(idx) + 1;
+
               return (
                 <button
                   key={idx}
                   onClick={() => handleBubbleClick(idx)}
                   disabled={isPopped}
-                  className={`h-20 md:h-24 rounded-2xl flex flex-col items-center justify-center font-bold text-2xl transition-all transform ${
+                  className={`h-24 md:h-28 rounded-[28px] flex flex-col items-center justify-center font-black transition-all transform border-b-[6px] active:border-b-0 active:translate-y-1.5 ${
                     isPopped
-                      ? 'bg-slate-200 dark:bg-slate-700 scale-90 opacity-40 cursor-default'
-                      : 'bg-gradient-to-b from-amber-300 to-amber-500 text-white shadow-lg hover:scale-105 active:scale-95 hover:shadow-xl cursor-pointer'
+                      ? 'bg-slate-200 dark:bg-slate-700/60 border-slate-300 dark:border-slate-600 scale-90 opacity-40 cursor-default'
+                      : `bg-gradient-to-b ${bubble.color} ${bubble.border} text-white shadow-lg hover:scale-110 active:scale-95 cursor-pointer`
                   }`}
                 >
                   {isPopped ? (
-                    <span className="text-sm text-slate-500">Popped</span>
+                    <div className="flex flex-col items-center">
+                      <span className="text-lg">💥</span>
+                      <span className="text-xs font-black text-slate-500 font-fun">#{popIndex}</span>
+                    </div>
                   ) : (
                     <>
-                      <span className="text-3xl">⭐</span>
-                      <span className="text-xs mt-1">Pop!</span>
+                      <span className="text-4xl filter drop-shadow animate-pulse">{bubble.icon}</span>
+                      <span className="text-xs font-black font-fun tracking-wider mt-1 drop-shadow">
+                        POP!
+                      </span>
                     </>
                   )}
                 </button>
