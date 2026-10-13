@@ -78,8 +78,8 @@ interface AppContextType {
   activeGame: { subject: Subject; gameId: string } | null;
   startInteractiveGame: (subject: Subject, gameId: string) => void;
   exitGame: () => void;
-  currentView: 'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets';
-  setCurrentView: (view: 'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets') => void;
+  currentView: 'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes';
+  setCurrentView: (view: 'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes') => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -134,7 +134,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [screenTimeOverride, setScreenTimeOverride] = useState<boolean>(false);
   const [activeCertificate, setActiveCertificate] = useState<Certificate | null>(null);
   const [activeGame, setActiveGame] = useState<{ subject: Subject; gameId: string } | null>(null);
-  const [currentView, setCurrentView] = useState<'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets'>('main');
+  const [currentView, setCurrentView] = useState<'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes'>('main');
 
   // Sync dark mode class to html document
   useEffect(() => {

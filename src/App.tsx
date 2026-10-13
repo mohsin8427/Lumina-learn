@@ -17,6 +17,7 @@ import { LetterTracingGame } from './components/games/LetterTracingGame';
 import { CompanionPetRoom } from './components/rewards/CompanionPetRoom';
 import { DailyQuestBoard } from './components/rewards/DailyQuestBoard';
 import { PrintableWorksheets } from './components/parent/PrintableWorksheets';
+import { KidsRhymesRoom } from './components/rhymes/KidsRhymesRoom';
 import { ScreenTimeOverlay } from './components/common/ScreenTimeOverlay';
 import { ShieldCheck, Wifi, Clock, Heart } from 'lucide-react';
 
@@ -92,6 +93,15 @@ const MainAppContent: React.FC = () => {
     return (
       <div className="py-6 px-4 sm:px-6 lg:px-8">
         <PrintableWorksheets onBack={() => setCurrentView('main')} />
+      </div>
+    );
+  }
+
+  // If viewing Nursery Rhymes Sing-Along Room
+  if (currentView === 'rhymes') {
+    return (
+      <div className="py-6 px-4 sm:px-6 lg:px-8">
+        <KidsRhymesRoom onBack={() => setCurrentView('main')} />
       </div>
     );
   }

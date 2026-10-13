@@ -161,6 +161,21 @@ export const Header: React.FC<HeaderProps> = ({ onOpenBadges, onOpenStudySession
 
             {/* Right Action Icons & Role Switcher */}
             <div className="flex items-center gap-2 md:gap-3">
+              {/* Kids Rhymes Sing-Along Button */}
+              {activeRole === 'student' && (
+                <button
+                  onClick={() => {
+                    sounds.playPop();
+                    setCurrentView('rhymes');
+                  }}
+                  title="Sing-Along Nursery Rhymes"
+                  className="p-2 rounded-xl bg-purple-50 dark:bg-purple-950/50 text-purple-600 dark:text-purple-300 hover:bg-purple-100 dark:hover:bg-purple-900 transition flex items-center gap-1 text-xs font-bold cursor-pointer"
+                >
+                  <span>🎵</span>
+                  <span className="hidden xl:inline">Rhymes</span>
+                </button>
+              )}
+
               {/* Companion Pet Sanctuary Button */}
               {activeRole === 'student' && (
                 <button

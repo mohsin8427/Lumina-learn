@@ -210,6 +210,22 @@ export const PrimarySchoolHub: React.FC = () => {
           </div>
           <ChevronRight className="w-5 h-5 text-sky-500" />
         </button>
+
+        <button
+          onClick={() => setCurrentView('rhymes')}
+          className="p-4 rounded-3xl bg-gradient-to-r from-purple-100 to-pink-100 dark:from-purple-950/40 dark:to-pink-950/40 border-2 border-purple-300 dark:border-purple-800 flex items-center justify-between text-left hover:scale-[1.02] active:scale-[0.98] transition cursor-pointer"
+        >
+          <div className="flex items-center gap-3">
+            <span className="text-3xl">🎵</span>
+            <div>
+              <div className="text-sm font-bold text-slate-900 dark:text-white font-fun">
+                Rhyme Sing-Along Room
+              </div>
+              <div className="text-xs text-purple-600 font-bold">Twinkle Star, Bus, Sheep</div>
+            </div>
+          </div>
+          <ChevronRight className="w-5 h-5 text-purple-500" />
+        </button>
       </div>
 
       {/* PRIMARY SUBJECT MODULES GRID */}

@@ -149,6 +149,18 @@ export const KindergartenHub: React.FC = () => {
             <span className="text-xl font-black text-pink-900 dark:text-pink-200 font-fun">My Mascot Pet</span>
             <span className="text-xs font-bold text-pink-700 dark:text-pink-400 mt-1">Feed & Cuddle</span>
           </button>
+
+          <button
+            onClick={() => {
+              sounds.playPop();
+              setCurrentView('rhymes');
+            }}
+            className="p-5 rounded-3xl bg-gradient-to-b from-purple-100 to-indigo-200 dark:from-purple-950/60 dark:to-slate-800 border-2 border-purple-300 dark:border-purple-800 flex flex-col items-center text-center shadow-sm hover:scale-105 active:scale-95 transition cursor-pointer"
+          >
+            <span className="text-5xl mb-2">🎵</span>
+            <span className="text-xl font-black text-purple-900 dark:text-purple-200 font-fun">Sing Rhymes</span>
+            <span className="text-xs font-bold text-purple-700 dark:text-purple-400 mt-1">Twinkle & Bus</span>
+          </button>
         </div>
       </div>
 
