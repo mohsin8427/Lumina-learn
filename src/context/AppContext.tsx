@@ -150,12 +150,14 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [activeGame, setActiveGame] = useState<{ subject: Subject; gameId: string } | null>(null);
   const [currentView, setCurrentView] = useState<'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes'>('main');
 
-  // Sync dark mode class to html document
+  // Sync dark mode class to html document and body
   useEffect(() => {
     if (isDarkMode) {
       document.documentElement.classList.add('dark');
+      document.body.classList.add('dark');
     } else {
       document.documentElement.classList.remove('dark');
+      document.body.classList.remove('dark');
     }
     localStorage.setItem('lumina_dark_mode', String(isDarkMode));
   }, [isDarkMode]);
