@@ -1,16 +1,34 @@
 import { Router, Request, Response } from 'express';
-import { nemotronService, GradeTier } from './nemotronService';
+import { nemotronService, GradeTier, TargetModelRole } from './nemotronService';
 import { validateStudentInput } from './safetyFilter';
 import { aiRateLimiter } from './rateLimiter';
+import { runEvaluationSuite } from './evalSuite';
 
 export const aiRouter = Router();
 
 // GET /api/ai/health - Check connection & model status
 aiRouter.get('/health', async (req: Request, res: Response) => {
   try {
-    const customKey = (req.headers['x-nvidia-api-key'] as string) || undefined;
+    const customKey =
+      (req.headers['x-openrouter-api-key'] as string) ||
+      (req.headers['x-nvidia-api-key'] as string) ||
+      undefined;
     const health = await nemotronService.getHealthStatus(customKey);
     res.json({ success: true, ...health });
+  } catch (err: any) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// GET /api/ai/evaluate - Run comparative evaluation benchmark between Primary (Lightning) and Secondary (Ultra)
+aiRouter.get('/evaluate', async (req: Request, res: Response) => {
+  try {
+    const customKey =
+      (req.headers['x-openrouter-api-key'] as string) ||
+      (req.headers['x-nvidia-api-key'] as string) ||
+      undefined;
+    const report = await runEvaluationSuite(customKey);
+    res.json({ success: true, report });
   } catch (err: any) {
     res.status(500).json({ success: false, error: err.message });
   }
@@ -60,11 +78,22 @@ aiRouter.get('/suggestions', (req: Request, res: Response) => {
   });
 });
 
-// POST /api/ai/chat - Send message to NVIDIA Nemotron tutor
+// POST /api/ai/chat - Send message to NVIDIA Nemotron tutor (defaults strictly to Primary Model)
 aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
   try {
-    const { message, history, gradeLevel = 'primary', subject, studentName } = req.body;
-    const customKey = (req.headers['x-nvidia-api-key'] as string) || undefined;
+    const {
+      message,
+      history,
+      gradeLevel = 'primary',
+      subject,
+      studentName,
+      targetModel = 'primary',
+    } = req.body;
+
+    const customKey =
+      (req.headers['x-openrouter-api-key'] as string) ||
+      (req.headers['x-nvidia-api-key'] as string) ||
+      undefined;
 
     // 1. Safety & validation check
     const safetyCheck = validateStudentInput(message);
@@ -84,6 +113,7 @@ aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
       gradeLevel: gradeLevel as GradeTier,
       subject,
       studentName,
+      targetModel: targetModel as TargetModelRole,
       customApiKey: customKey,
     });
 

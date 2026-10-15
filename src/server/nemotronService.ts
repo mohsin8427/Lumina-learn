@@ -8,30 +8,38 @@ export interface ChatMessage {
 
 export type GradeTier = 'pre-primary' | 'kindergarten' | 'primary' | 'middle-school' | 'high-school';
 
+export type TargetModelRole = 'primary' | 'secondary';
+
 export interface TutorChatOptions {
   message: string;
   history?: { role: 'user' | 'assistant'; content: string }[];
   gradeLevel: GradeTier;
   subject?: string;
   studentName?: string;
+  targetModel?: TargetModelRole;
   customApiKey?: string;
 }
 
 export interface NemotronResponse {
   reply: string;
   model: string;
+  targetModelRole: TargetModelRole;
   isSimulated: boolean;
+  latencyMs: number;
   tokensUsed?: number;
+  provider: 'openrouter' | 'simulation';
+  error?: string;
 }
 
-// Default NVIDIA NIM API catalog endpoint
-const DEFAULT_NVIDIA_BASE_URL = 'https://integrate.api.nvidia.com/v1';
-const DEFAULT_NEMOTRON_MODEL = 'nvidia/llama-3.1-nemotron-70b-instruct';
+// Configurable environment defaults
+const DEFAULT_OPENROUTER_BASE_URL = 'https://openrouter.ai/api/v1';
+const DEFAULT_PRIMARY_MODEL = 'nvidia/nemotron-3.5-lightning:free';
+const DEFAULT_SECONDARY_MODEL = 'nvidia/nemotron-3-ultra:free';
 
 /**
- * Returns grade-tailored pedagogical instructions for the NVIDIA Nemotron model.
+ * Returns grade-tailored pedagogical instructions for the Nemotron models.
  */
-function getSystemPrompt(gradeLevel: GradeTier, studentName: string = 'Learner', subject?: string): string {
+export function getSystemPrompt(gradeLevel: GradeTier, studentName: string = 'Learner', subject?: string): string {
   const baseRules = `You are "Nemo", the friendly and wise AI Learning Companion at LuminaLearn Adaptive Kids Academy.
 Your mission is to guide ${studentName} through ${subject || 'their studies'} using the Socratic method.
 Never give away test/homework answers outright. Instead, praise their curiosity, break problems into small bite-sized steps, and ask an engaging guiding question.
@@ -79,16 +87,21 @@ GUIDELINES:
 }
 
 /**
- * Fallback simulation generator when no NVIDIA API key is available yet.
+ * Deterministic Socratic simulation generator for when no OpenRouter API key is configured.
  */
-function generateSimulatedReply(message: string, gradeLevel: GradeTier, subject?: string): string {
+export function generateSimulatedReply(
+  message: string,
+  gradeLevel: GradeTier,
+  modelName: string,
+  subject?: string
+): string {
   const cleanMsg = message.toLowerCase();
 
   if (cleanMsg.includes('hello') || cleanMsg.includes('hi') || cleanMsg.includes('hey')) {
     if (gradeLevel === 'kindergarten' || gradeLevel === 'pre-primary') {
       return "Hi there, little star! 🌟 I'm Nemo, your Lumina learning buddy! What fun animal or letter shall we explore today? 🦁";
     }
-    return `Hello! 🚀 I'm Nemo, your AI study companion powered by NVIDIA Nemotron. I'm ready to tackle ${subject || 'any subject'} with you. What problem or concept are we exploring?`;
+    return `Hello! 🚀 I'm Nemo, your AI study companion powered by ${modelName}. I'm ready to tackle ${subject || 'any subject'} with you. What problem or concept are we exploring?`;
   }
 
   if (gradeLevel === 'kindergarten' || gradeLevel === 'pre-primary') {
@@ -96,84 +109,129 @@ function generateSimulatedReply(message: string, gradeLevel: GradeTier, subject?
   }
 
   if (gradeLevel === 'primary') {
-    return `Great thinking! 💡 Here is a helpful way to picture it: Imagine building a tower of colorful blocks. If we take one step at a time, what do you think the first block would be for "${message}"?`;
+    return `Great thinking! 💡 Here is a helpful way to picture it: Imagine sharing 6 cookies among 3 friends. If everyone gets the exact same amount, how many cookies would each friend hold?`;
   }
 
   if (gradeLevel === 'middle-school') {
-    return `Excellent inquiry! 🔍 In ${subject || 'this topic'}, the key is to look at the underlying cause and effect. Let's break this down: What is the main relationship or formula you notice here?`;
+    return `Excellent inquiry! 🔍 In ${subject || 'this topic'}, the key is to look at the underlying cause and effect. Kepler discovered that planetary orbits are elliptical because the gravitational pull varies with distance. What do you think happens to a planet's speed when it gets closer to the Sun?`;
   }
 
-  return `That's an insightful question. In ${subject || 'this domain'}, we analyze this from first principles. Consider how the fundamental variables interact. What is your initial hypothesis for solving this?`;
+  return `In advanced ${subject || 'analysis'}, we derive the result from first principles. By applying the limit definition of the derivative and the product of instantaneous rates of change, dy/dx = (dy/du) * (du/dx). How does this continuous rate-multiplication apply to your composite function?`;
 }
 
 export class NemotronService {
-  private apiKey: string | undefined;
+  private primaryModel: string;
+  private secondaryModel: string;
   private baseUrl: string;
-  private model: string;
+  private appUrl: string;
+  private appTitle: string;
 
   constructor() {
-    this.apiKey = process.env.NVIDIA_API_KEY;
-    this.baseUrl = process.env.NVIDIA_BASE_URL || DEFAULT_NVIDIA_BASE_URL;
-    this.model = process.env.NVIDIA_MODEL || DEFAULT_NEMOTRON_MODEL;
+    this.baseUrl = process.env.OPENROUTER_BASE_URL || DEFAULT_OPENROUTER_BASE_URL;
+    this.primaryModel = process.env.OPENROUTER_PRIMARY_MODEL || DEFAULT_PRIMARY_MODEL;
+    this.secondaryModel = process.env.OPENROUTER_SECONDARY_MODEL || DEFAULT_SECONDARY_MODEL;
+    this.appUrl = process.env.APP_URL || 'http://localhost:3000';
+    this.appTitle = process.env.APP_TITLE || 'LuminaLearn Adaptive Kids Academy';
   }
 
   /**
-   * Check if NVIDIA API credentials are configured and reachability status.
+   * Resolve which model identifier to use.
+   * Default is STRICTLY the primary model (NVIDIA Nemotron 3.5 Lightning).
+   * Secondary model (NVIDIA Nemotron 3 Ultra) is only selected when explicitly requested for evaluation or lesson planning.
+   * Automatic switching is intentionally NOT active.
+   */
+  public getModelIdentifier(targetRole: TargetModelRole = 'primary'): string {
+    return targetRole === 'secondary' ? this.secondaryModel : this.primaryModel;
+  }
+
+  /**
+   * Check configuration health status.
    */
   public async getHealthStatus(customKey?: string): Promise<{
     configured: boolean;
-    model: string;
+    provider: 'openrouter';
+    primaryModel: string;
+    secondaryModel: string;
+    activeDefaultModel: string;
     endpoint: string;
     status: 'ready' | 'simulated_fallback';
   }> {
-    const key = customKey || this.apiKey;
-    const isConfigured = Boolean(key && key !== 'nvapi-your-key-here' && key.startsWith('nvapi-'));
+    const key = customKey || process.env.OPENROUTER_API_KEY || process.env.NVIDIA_API_KEY;
+    const isConfigured = Boolean(
+      key &&
+      key !== 'sk-or-v1-your-key-here' &&
+      key !== 'nvapi-your-key-here' &&
+      (key.startsWith('sk-or-') || key.startsWith('nvapi-'))
+    );
 
     return {
       configured: isConfigured,
-      model: this.model,
+      provider: 'openrouter',
+      primaryModel: this.primaryModel,
+      secondaryModel: this.secondaryModel,
+      activeDefaultModel: this.primaryModel,
       endpoint: this.baseUrl,
       status: isConfigured ? 'ready' : 'simulated_fallback',
     };
   }
 
   /**
-   * Send a chat completion request to NVIDIA Nemotron.
+   * Send a chat completion request through OpenRouter.
+   * Keeps all credentials strictly server-side.
    */
   public async chat(options: TutorChatOptions): Promise<NemotronResponse> {
-    const key = options.customApiKey || this.apiKey;
-    const hasValidKey = Boolean(key && key !== 'nvapi-your-key-here' && key.startsWith('nvapi-'));
+    const startTime = Date.now();
+    const targetRole: TargetModelRole = options.targetModel || 'primary';
+    const modelToUse = this.getModelIdentifier(targetRole);
 
-    // If key not configured, use educational simulation mode
+    const key =
+      options.customApiKey ||
+      process.env.OPENROUTER_API_KEY ||
+      process.env.NVIDIA_API_KEY;
+
+    const hasValidKey = Boolean(
+      key &&
+      key !== 'sk-or-v1-your-key-here' &&
+      key !== 'nvapi-your-key-here' &&
+      (key.startsWith('sk-or-') || key.startsWith('nvapi-'))
+    );
+
+    // If key not configured, return educational simulation
     if (!hasValidKey) {
+      const simulatedReply = generateSimulatedReply(
+        options.message,
+        options.gradeLevel,
+        modelToUse,
+        options.subject
+      );
+      const latencyMs = Date.now() - startTime;
+
       return {
-        reply: generateSimulatedReply(options.message, options.gradeLevel, options.subject),
-        model: `${this.model} (Simulated Demo - Add NVIDIA_API_KEY to activate live API)`,
+        reply: simulatedReply,
+        model: `${modelToUse} (Simulated Demo - Add OPENROUTER_API_KEY to activate live API)`,
+        targetModelRole: targetRole,
         isSimulated: true,
+        latencyMs,
+        provider: 'simulation',
       };
     }
 
     const systemPrompt = getSystemPrompt(options.gradeLevel, options.studentName, options.subject);
 
-    const messages: ChatMessage[] = [
-      { role: 'system', content: systemPrompt },
-    ];
+    const messages: ChatMessage[] = [{ role: 'system', content: systemPrompt }];
 
-    // Include recent history if provided (limit last 6 messages for context)
+    // Include recent history (max 6 turns)
     if (options.history && options.history.length > 0) {
       const recent = options.history.slice(-6);
       for (const h of recent) {
-        messages.push({
-          role: h.role,
-          content: h.content,
-        });
+        messages.push({ role: h.role, content: h.content });
       }
     }
 
     messages.push({ role: 'user', content: options.message });
 
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 35000); // 35-sec timeout
+    const timeout = setTimeout(() => controller.abort(), 40000); // 40-sec timeout
 
     try {
       const response = await fetch(`${this.baseUrl}/chat/completions`, {
@@ -181,47 +239,58 @@ export class NemotronService {
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${key}`,
+          'HTTP-Referer': this.appUrl,
+          'X-Title': this.appTitle,
         },
         body: JSON.stringify({
-          model: this.model,
+          model: modelToUse,
           messages,
           temperature: 0.25,
           top_p: 0.8,
           max_tokens: 1024,
-          stream: false,
         }),
         signal: controller.signal,
       });
 
       clearTimeout(timeout);
+      const latencyMs = Date.now() - startTime;
 
       if (!response.ok) {
         const errorText = await response.text();
-        console.error(`[NVIDIA Nemotron Error] Status ${response.status}:`, errorText);
+        console.error(`[OpenRouter Error] Model: ${modelToUse}, Status: ${response.status}`, errorText);
 
         if (response.status === 401) {
-          throw new Error('Invalid NVIDIA API key. Please verify your NGC API key from build.nvidia.com.');
+          throw new Error('Invalid OpenRouter API key. Please check your key at openrouter.ai/keys.');
+        } else if (response.status === 402) {
+          throw new Error('OpenRouter balance or credit limit reached.');
         } else if (response.status === 429) {
-          throw new Error('NVIDIA API rate limit reached. Please wait a moment before trying again.');
+          throw new Error('OpenRouter model rate limit reached. Please wait a few seconds and try again.');
         } else {
-          throw new Error(`NVIDIA API returned error ${response.status}: ${response.statusText}`);
+          throw new Error(`OpenRouter returned HTTP ${response.status}: ${errorText.slice(0, 150)}`);
         }
       }
 
       const data = await response.json();
-      const assistantReply = data.choices?.[0]?.message?.content || 'I heard your question! Could you tell me a little more?';
+      const assistantReply =
+        data.choices?.[0]?.message?.content ||
+        'I heard your question! Could you tell me a little more?';
       const tokens = data.usage?.total_tokens;
 
       return {
         reply: assistantReply,
-        model: this.model,
+        model: modelToUse,
+        targetModelRole: targetRole,
         isSimulated: false,
+        latencyMs,
         tokensUsed: tokens,
+        provider: 'openrouter',
       };
     } catch (err: any) {
       clearTimeout(timeout);
+      const latencyMs = Date.now() - startTime;
+
       if (err.name === 'AbortError') {
-        throw new Error('NVIDIA Nemotron request timed out. Please check your connection and try again.');
+        throw new Error(`OpenRouter request to ${modelToUse} timed out after 40 seconds.`);
       }
       throw err;
     }

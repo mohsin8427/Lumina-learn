@@ -43,7 +43,7 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
           ? `Hi ${activeStudent.name}! 🌟 I'm Nemo, your NVIDIA AI buddy! What fun animal, letter, or number shall we explore together? 🦁`
           : `Hello ${activeStudent.name}! 🚀 I'm Nemo, your Socratic AI Tutor powered by NVIDIA Nemotron. What topic or problem can I help you understand today?`,
       timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-      model: 'nvidia/llama-3.1-nemotron-70b-instruct',
+      model: 'nvidia/nemotron-3.5-lightning:free',
       isSimulated: true,
     },
   ]);
@@ -57,6 +57,8 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
   const [apiKeyInput, setApiKeyInput] = useState('');
   const [copiedId, setCopiedId] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [evaluating, setEvaluating] = useState(false);
+  const [evalReport, setEvalReport] = useState<any | null>(null);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -140,6 +142,21 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
     sounds.playStarChime();
   };
 
+  const handleRunEvaluation = async () => {
+    setEvaluating(true);
+    setErrorMessage(null);
+    sounds.playPop();
+    try {
+      const data = await aiService.fetchEvaluationReport();
+      setEvalReport(data.report);
+      sounds.playStarChime();
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Failed to complete evaluation');
+    } finally {
+      setEvaluating(false);
+    }
+  };
+
   const handleClearChat = () => {
     sounds.playPop();
     setMessages([
@@ -177,7 +194,7 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
               </div>
               <span
                 className="absolute -bottom-1 -right-1 w-4 h-4 rounded-full bg-emerald-500 border-2 border-slate-900 flex items-center justify-center text-[8px] font-bold"
-                title="Powered by NVIDIA Nemotron"
+                title="Powered by NVIDIA Nemotron via OpenRouter"
               >
                 ⚡
               </span>
@@ -189,7 +206,7 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
                   <span>Nemo</span>
                   <span className="text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono font-bold flex items-center gap-1">
                     <Cpu className="w-3 h-3 text-emerald-400" />
-                    NVIDIA Nemotron
+                    Nemotron 3.5 Lightning (Free)
                   </span>
                 </h3>
               </div>
@@ -206,7 +223,7 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
           <div className="flex items-center gap-2">
             <button
               onClick={() => setShowSettings(!showSettings)}
-              title="Configure NVIDIA API Key"
+              title="Configure OpenRouter Models & Benchmarks"
               className="p-2 rounded-xl bg-slate-800/80 hover:bg-slate-700 text-slate-300 hover:text-white transition cursor-pointer"
             >
               <Key className="w-4 h-4" />
@@ -228,13 +245,13 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
           </div>
         </div>
 
-        {/* SETTINGS DRAWER (NVIDIA KEY CONFIG) */}
+        {/* SETTINGS DRAWER (OPENROUTER CONFIG & EVALUATION) */}
         {showSettings && (
-          <div className="p-4 bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 space-y-3 animate-fadeIn text-xs">
+          <div className="p-4 bg-slate-50 dark:bg-slate-800/90 border-b border-slate-200 dark:border-slate-700 space-y-3.5 animate-fadeIn text-xs max-h-96 overflow-y-auto">
             <div className="flex items-center justify-between">
               <span className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
                 <Cpu className="w-4 h-4 text-emerald-500" />
-                NVIDIA Build API Configuration
+                OpenRouter Model Configuration
               </span>
               <span
                 className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full ${
@@ -243,21 +260,44 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
                     : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
                 }`}
               >
-                {healthStatus?.configured ? '● Live NVIDIA API Active' : '○ Interactive Demo Mode'}
+                {healthStatus?.configured ? '● Live OpenRouter Active' : '○ Interactive Socratic Demo'}
               </span>
             </div>
 
+            {/* Model Architecture Info */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px]">
+              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-emerald-300/80 dark:border-emerald-700/80">
+                <div className="font-extrabold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                  <span>⚡ Primary Model (Active Default)</span>
+                </div>
+                <div className="font-mono text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
+                  {healthStatus?.primaryModel || 'nvidia/nemotron-3.5-lightning:free'}
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Student Tutoring & Quiz Generation</div>
+              </div>
+
+              <div className="p-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700">
+                <div className="font-extrabold text-indigo-600 dark:text-indigo-400 flex items-center gap-1">
+                  <span>🧠 Secondary Model (Configured)</span>
+                </div>
+                <div className="font-mono text-[10px] text-slate-600 dark:text-slate-300 mt-0.5">
+                  {healthStatus?.secondaryModel || 'nvidia/nemotron-3-ultra:free'}
+                </div>
+                <div className="text-[10px] text-slate-400 mt-0.5">Complex Reasoning & Lesson Planning (Auto-switch Inactive)</div>
+              </div>
+            </div>
+
             <p className="text-slate-600 dark:text-slate-400 text-[11px] leading-relaxed">
-              To connect live to <strong className="text-emerald-600 dark:text-emerald-400">nvidia/llama-3.1-nemotron-70b-instruct</strong>, enter your NGC API key from{' '}
+              To connect live, enter your free OpenRouter API key from{' '}
               <a
-                href="https://build.nvidia.com"
+                href="https://openrouter.ai/keys"
                 target="_blank"
                 rel="noreferrer"
                 className="text-indigo-600 dark:text-indigo-400 underline font-semibold"
               >
-                build.nvidia.com
+                openrouter.ai/keys
               </a>{' '}
-              or define <code className="bg-slate-200 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">NVIDIA_API_KEY</code> in your <code className="font-mono">.env</code> file.
+              or define <code className="bg-slate-200 dark:bg-slate-700 px-1 py-0.5 rounded font-mono">OPENROUTER_API_KEY</code> in <code className="font-mono">.env</code>. All credentials remain 100% server-side.
             </p>
 
             <div className="flex items-center gap-2">
@@ -265,15 +305,65 @@ export const NemotronTutor: React.FC<NemotronTutorProps> = ({
                 type="password"
                 value={apiKeyInput}
                 onChange={(e) => setApiKeyInput(e.target.value)}
-                placeholder="nvapi-..."
+                placeholder="sk-or-v1-..."
                 className="flex-1 px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 font-mono text-xs focus:ring-2 focus:ring-emerald-500 outline-none"
               />
               <button
                 onClick={handleSaveApiKey}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer"
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold transition cursor-pointer shrink-0"
               >
                 Save Key
               </button>
+            </div>
+
+            {/* Benchmark Evaluation Suite Button */}
+            <div className="pt-2 border-t border-slate-200 dark:border-slate-700 flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="font-bold text-[11px] text-slate-700 dark:text-slate-300">
+                  🧪 Comparative Model Benchmark
+                </span>
+                <button
+                  onClick={handleRunEvaluation}
+                  disabled={evaluating}
+                  className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] transition cursor-pointer disabled:opacity-50 flex items-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  <span>{evaluating ? 'Running 5 Synthetic Tests...' : 'Run Benchmark Evaluation'}</span>
+                </button>
+              </div>
+
+              {/* Benchmark Results Display */}
+              {evalReport && (
+                <div className="p-3 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 space-y-2 animate-fadeIn">
+                  <div className="font-bold text-[11px] text-slate-800 dark:text-slate-200">
+                    Measured Results ({evalReport.provider}):
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2 text-[10px]">
+                    <div className="p-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800">
+                      <div className="font-bold text-emerald-800 dark:text-emerald-300 truncate">
+                        ⚡ {evalReport.primaryModel.identifier}
+                      </div>
+                      <div>Avg Latency: <strong>{evalReport.primaryModel.avgLatencyMs}ms</strong></div>
+                      <div>Success: <strong>{evalReport.primaryModel.successRate}%</strong></div>
+                      <div>Score: <strong>{evalReport.primaryModel.avgScore}/100</strong></div>
+                    </div>
+
+                    <div className="p-2 rounded-xl bg-indigo-50 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800">
+                      <div className="font-bold text-indigo-800 dark:text-indigo-300 truncate">
+                        🧠 {evalReport.secondaryModel.identifier}
+                      </div>
+                      <div>Avg Latency: <strong>{evalReport.secondaryModel.avgLatencyMs}ms</strong></div>
+                      <div>Success: <strong>{evalReport.secondaryModel.successRate}%</strong></div>
+                      <div>Score: <strong>{evalReport.secondaryModel.avgScore}/100</strong></div>
+                    </div>
+                  </div>
+
+                  <div className="text-[10px] text-slate-500 italic">
+                    Recommendation: {evalReport.recommendation}
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         )}

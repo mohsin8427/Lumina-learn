@@ -7,12 +7,16 @@ export interface AiChatMessage {
   timestamp: string;
   model?: string;
   isSimulated?: boolean;
+  latencyMs?: number;
 }
 
 export interface AiHealthStatus {
   success: boolean;
   configured: boolean;
-  model: string;
+  provider: 'openrouter';
+  primaryModel: string;
+  secondaryModel: string;
+  activeDefaultModel: string;
   endpoint: string;
   status: 'ready' | 'simulated_fallback';
   error?: string;
@@ -24,47 +28,58 @@ export interface SendMessageParams {
   gradeLevel: GradeLevel;
   subject?: string;
   studentName?: string;
+  targetModel?: 'primary' | 'secondary';
 }
 
 export interface SendMessageResponse {
   success: boolean;
   reply: string;
   model: string;
+  targetModelRole: 'primary' | 'secondary';
   isSimulated: boolean;
+  latencyMs: number;
   tokensUsed?: number;
+  provider: 'openrouter' | 'simulation';
   error?: string;
   message?: string;
 }
 
-const LOCAL_KEY_STORAGE = 'lumina_nvidia_api_key';
+const LOCAL_KEY_STORAGE = 'lumina_openrouter_api_key';
+const LEGACY_KEY_STORAGE = 'lumina_nvidia_api_key';
 
 export const aiService = {
   /**
-   * Get user-specified custom NVIDIA key from browser localStorage if available
+   * Get user-specified custom OpenRouter key from browser localStorage if available
    */
   getStoredApiKey(): string {
-    return localStorage.getItem(LOCAL_KEY_STORAGE) || '';
+    return (
+      localStorage.getItem(LOCAL_KEY_STORAGE) ||
+      localStorage.getItem(LEGACY_KEY_STORAGE) ||
+      ''
+    );
   },
 
   /**
-   * Save user-specified NVIDIA key into browser localStorage
+   * Save user-specified OpenRouter key into browser localStorage
    */
   saveStoredApiKey(key: string): void {
     if (!key) {
       localStorage.removeItem(LOCAL_KEY_STORAGE);
+      localStorage.removeItem(LEGACY_KEY_STORAGE);
     } else {
       localStorage.setItem(LOCAL_KEY_STORAGE, key.trim());
     }
   },
 
   /**
-   * Check connection and health of NVIDIA Nemotron service
+   * Check connection and health of OpenRouter Nemotron service
    */
   async checkHealth(): Promise<AiHealthStatus> {
     try {
       const customKey = this.getStoredApiKey();
       const headers: Record<string, string> = {};
       if (customKey) {
+        headers['x-openrouter-api-key'] = customKey;
         headers['x-nvidia-api-key'] = customKey;
       }
 
@@ -77,8 +92,11 @@ export const aiService = {
       return {
         success: false,
         configured: false,
-        model: 'nvidia/llama-3.1-nemotron-70b-instruct',
-        endpoint: 'https://integrate.api.nvidia.com/v1',
+        provider: 'openrouter',
+        primaryModel: 'nvidia/nemotron-3.5-lightning:free',
+        secondaryModel: 'nvidia/nemotron-3-ultra:free',
+        activeDefaultModel: 'nvidia/nemotron-3.5-lightning:free',
+        endpoint: 'https://openrouter.ai/api/v1',
         status: 'simulated_fallback',
         error: err.message,
       };
@@ -106,7 +124,25 @@ export const aiService = {
   },
 
   /**
-   * Send a question to the NVIDIA Nemotron tutor through the Express backend
+   * Run the comparative evaluation benchmark between Lightning and Ultra
+   */
+  async fetchEvaluationReport(): Promise<any> {
+    const customKey = this.getStoredApiKey();
+    const headers: Record<string, string> = {};
+    if (customKey) {
+      headers['x-openrouter-api-key'] = customKey;
+    }
+
+    const res = await fetch('/api/ai/evaluate', { headers });
+    if (!res.ok) {
+      throw new Error('Failed to run model evaluation suite');
+    }
+    return await res.json();
+  },
+
+  /**
+   * Send a question to the Nemotron tutor through the Express backend.
+   * Default targetModel is 'primary' (Nemotron 3.5 Lightning).
    */
   async sendTutorMessage(params: SendMessageParams): Promise<SendMessageResponse> {
     const customKey = this.getStoredApiKey();
@@ -114,13 +150,17 @@ export const aiService = {
       'Content-Type': 'application/json',
     };
     if (customKey) {
+      headers['x-openrouter-api-key'] = customKey;
       headers['x-nvidia-api-key'] = customKey;
     }
 
     const response = await fetch('/api/ai/chat', {
       method: 'POST',
       headers,
-      body: JSON.stringify(params),
+      body: JSON.stringify({
+        ...params,
+        targetModel: params.targetModel || 'primary',
+      }),
     });
 
     const data = await response.json();
