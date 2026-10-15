@@ -28,6 +28,7 @@ export interface SendMessageParams {
   gradeLevel: GradeLevel;
   subject?: string;
   studentName?: string;
+  studentId?: string;
   targetModel?: 'primary' | 'secondary';
 }
 
@@ -104,11 +105,15 @@ export const aiService = {
   },
 
   /**
-   * Fetch quick-starter question suggestions tailored to the student's grade tier
+   * Fetch quick-starter question suggestions tailored to the student's grade tier and subject
    */
-  async getSuggestions(gradeLevel: GradeLevel): Promise<string[]> {
+  async getSuggestions(gradeLevel: GradeLevel, subject?: string): Promise<string[]> {
     try {
-      const res = await fetch(`/api/ai/suggestions?gradeLevel=${gradeLevel}`);
+      const queryParams = new URLSearchParams({ gradeLevel });
+      if (subject && subject !== 'General') {
+        queryParams.append('subject', subject);
+      }
+      const res = await fetch(`/api/ai/suggestions?${queryParams.toString()}`);
       if (!res.ok) {
         throw new Error('Failed to load suggestions');
       }
