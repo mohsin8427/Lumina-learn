@@ -49,6 +49,7 @@ export const Header: React.FC<HeaderProps> = () => {
     notifications,
     currentView,
     setCurrentView,
+    openAiTutor,
   } = useApp();
 
   const [authModalOpen, setAuthModalOpen] = useState(false);
@@ -245,6 +246,17 @@ export const Header: React.FC<HeaderProps> = () => {
 
             {/* RIGHT: COMPACT, PROFESSIONAL UTILITY CLUSTER */}
             <div className="flex items-center gap-2 sm:gap-2.5">
+              {/* NVIDIA Nemotron AI Tutor Launcher */}
+              <button
+                onClick={openAiTutor}
+                title="Ask Nemo (NVIDIA Nemotron AI Tutor)"
+                className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 rounded-xl bg-gradient-to-r from-emerald-500/10 via-teal-500/10 to-indigo-500/10 hover:from-emerald-500/20 hover:to-teal-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold transition cursor-pointer shadow-xs"
+              >
+                <span className="text-base leading-none">🦉</span>
+                <span className="hidden sm:inline">Ask Nemo</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse hidden sm:inline" />
+              </button>
+
               {/* Stars Trophy Badge (Clickable to open cabinet) */}
               {activeRole === 'student' && (
                 <button

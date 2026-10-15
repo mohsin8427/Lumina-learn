@@ -80,6 +80,11 @@ interface AppContextType {
   exitGame: () => void;
   currentView: 'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes';
   setCurrentView: (view: 'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes') => void;
+
+  // NVIDIA Nemotron AI Tutor
+  isAiTutorOpen: boolean;
+  setIsAiTutorOpen: (val: boolean) => void;
+  openAiTutor: () => void;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
@@ -149,6 +154,12 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [activeCertificate, setActiveCertificate] = useState<Certificate | null>(null);
   const [activeGame, setActiveGame] = useState<{ subject: Subject; gameId: string } | null>(null);
   const [currentView, setCurrentView] = useState<'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes'>('main');
+  const [isAiTutorOpen, setIsAiTutorOpen] = useState<boolean>(false);
+
+  const openAiTutor = () => {
+    sounds.playPop();
+    setIsAiTutorOpen(true);
+  };
 
   // Sync dark mode class to html document and body
   useEffect(() => {
@@ -477,6 +488,9 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         exitGame,
         currentView,
         setCurrentView,
+        isAiTutorOpen,
+        setIsAiTutorOpen,
+        openAiTutor,
       }}
     >
       {children}

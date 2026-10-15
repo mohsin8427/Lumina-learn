@@ -19,6 +19,7 @@ import { DailyQuestBoard } from './components/rewards/DailyQuestBoard';
 import { PrintableWorksheets } from './components/parent/PrintableWorksheets';
 import { KidsRhymesRoom } from './components/rhymes/KidsRhymesRoom';
 import { ScreenTimeOverlay } from './components/common/ScreenTimeOverlay';
+import { NemotronTutor } from './components/ai/NemotronTutor';
 import { ShieldCheck, Wifi, Clock, Heart } from 'lucide-react';
 
 const MainAppContent: React.FC = () => {
@@ -132,6 +133,9 @@ export default function App() {
         {/* Global Certificate Modal */}
         <CertificateModalWrapper />
 
+        {/* NVIDIA Nemotron AI Tutor Modal & Floating Widget */}
+        <NemotronTutorWrapper />
+
         {/* Quiet Footer */}
         <footer className="mt-auto py-6 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
@@ -170,3 +174,33 @@ const CertificateModalWrapper: React.FC = () => {
     />
   );
 };
+
+// Helper wrapper for NVIDIA Nemotron AI Tutor
+const NemotronTutorWrapper: React.FC = () => {
+  const { isAiTutorOpen, setIsAiTutorOpen, openAiTutor, activeRole } = useApp();
+
+  return (
+    <>
+      <NemotronTutor
+        isOpen={isAiTutorOpen}
+        onClose={() => setIsAiTutorOpen(false)}
+      />
+
+      {/* Floating interactive launcher button */}
+      {!isAiTutorOpen && activeRole === 'student' && (
+        <button
+          onClick={openAiTutor}
+          title="Ask Nemo (NVIDIA Nemotron AI Tutor)"
+          className="fixed bottom-6 right-6 z-40 p-3 sm:px-4 sm:py-3 rounded-full bg-gradient-to-tr from-emerald-500 via-teal-500 to-indigo-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2 border-2 border-white/60 dark:border-slate-800 cursor-pointer group"
+        >
+          <span className="text-xl sm:text-2xl filter drop-shadow-xs">🦉</span>
+          <span className="hidden sm:inline font-extrabold text-xs font-fun tracking-wide pr-1">
+            Ask Nemo AI
+          </span>
+          <span className="w-2.5 h-2.5 rounded-full bg-emerald-300 animate-ping absolute top-1 right-1" />
+        </button>
+      )}
+    </>
+  );
+};
+
