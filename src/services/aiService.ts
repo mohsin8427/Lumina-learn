@@ -30,6 +30,14 @@ export interface SendMessageParams {
   studentName?: string;
   studentId?: string;
   targetModel?: 'primary' | 'secondary';
+  languagePreference?: 'hinglish' | 'english' | 'hindi';
+  boardCode?: string;
+  academicStream?: string;
+  chapterTitle?: string;
+  lessonTitle?: string;
+  learningObjectives?: string[];
+  masteryScore?: number;
+  teachingMode?: 'explain' | 'hint' | 'deep_dive' | 'practice';
 }
 
 export interface SendMessageResponse {
@@ -48,27 +56,32 @@ export interface SendMessageResponse {
 const LOCAL_KEY_STORAGE = 'lumina_openrouter_api_key';
 const LEGACY_KEY_STORAGE = 'lumina_nvidia_api_key';
 
+// Automatically purge legacy client-side stored keys to protect student privacy and shared school computers
+if (typeof window !== 'undefined' && window.localStorage) {
+  try {
+    localStorage.removeItem(LOCAL_KEY_STORAGE);
+    localStorage.removeItem(LEGACY_KEY_STORAGE);
+  } catch {}
+}
+
 export const aiService = {
   /**
-   * Get user-specified custom OpenRouter key from browser localStorage if available
+   * Client-side API key storage is disabled for child safety and student privacy.
+   * All OpenRouter/NVIDIA Nemotron credentials are managed securely server-side via process.env.
    */
   getStoredApiKey(): string {
-    return (
-      localStorage.getItem(LOCAL_KEY_STORAGE) ||
-      localStorage.getItem(LEGACY_KEY_STORAGE) ||
-      ''
-    );
+    return '';
   },
 
   /**
-   * Save user-specified OpenRouter key into browser localStorage
+   * Deprecated: Client-side key saving is disabled. Cleans up any residual storage.
    */
-  saveStoredApiKey(key: string): void {
-    if (!key) {
-      localStorage.removeItem(LOCAL_KEY_STORAGE);
-      localStorage.removeItem(LEGACY_KEY_STORAGE);
-    } else {
-      localStorage.setItem(LOCAL_KEY_STORAGE, key.trim());
+  saveStoredApiKey(_key: string): void {
+    if (typeof window !== 'undefined' && window.localStorage) {
+      try {
+        localStorage.removeItem(LOCAL_KEY_STORAGE);
+        localStorage.removeItem(LEGACY_KEY_STORAGE);
+      } catch {}
     }
   },
 

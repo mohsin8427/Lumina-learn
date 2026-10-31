@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Subject } from '../../types';
 import { sounds } from '../../utils/audio';
+import { AdaptiveRecommendationsCard } from './AdaptiveRecommendationsCard';
+import { CurriculumChapterBrowser } from './CurriculumChapterBrowser';
 import {
   Sparkles,
   Flame,
@@ -272,6 +274,16 @@ export const HighSchoolHub: React.FC = () => {
           </button>
         </div>
       </div>
+
+      {/* ADAPTIVE LEARNING RECOMMENDATIONS & MASTERY MAP */}
+      <AdaptiveRecommendationsCard />
+
+      {/* CBSE/NCERT OFFICIAL SENIOR SECONDARY CURRICULUM */}
+      <CurriculumChapterBrowser
+        gradeLevel={activeStudent.gradeLevel}
+        boardCode={activeStudent.boardCode || 'CBSE'}
+        stream={activeStudent.academicStream || undefined}
+      />
 
       {/* HIGH SCHOOL ACADEMIC CURRICULUM */}
       <div>

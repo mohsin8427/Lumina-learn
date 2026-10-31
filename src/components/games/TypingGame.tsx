@@ -20,7 +20,7 @@ const PRIMARY_WORDS = ['CAT', 'SUN', 'TREE', 'STAR', 'JUMP', 'BLUE', 'BOOK', 'PL
 const ADVANCED_WORDS = ['PLANET', 'GRAVITY', 'ALGORITHM', 'ECOSYSTEM', 'ENERGY', 'CIRCUIT', 'VARIABLE', 'COMPASS'];
 
 export const TypingGame: React.FC<TypingGameProps> = ({ onBack }) => {
-  const { activeStudent, addStars, unlockBadge, readAloud } = useApp();
+  const { activeStudent, addStars, unlockBadge, readAloud, recordActivityAttempt } = useApp();
   const grade = activeStudent.gradeLevel;
 
   const [inputVal, setInputVal] = useState('');
@@ -89,6 +89,18 @@ export const TypingGame: React.FC<TypingGameProps> = ({ onBack }) => {
         if (reachedBottom) {
           sounds.playGentleBoing();
           setStreak(0);
+          recordActivityAttempt({
+            studentId: activeStudent.id,
+            topic: grade === 'pre-primary' ? 'Letter Tracing & Keys' : 'Touch Typing Fluency',
+            subject: 'typing',
+            gradeLevel: activeStudent.gradeLevel,
+            activityType: 'interactive_game',
+            totalQuestions: 1,
+            correctAnswers: 0,
+            score: 0,
+            hintsUsed: 0,
+            timeSpentSeconds: 5,
+          });
         }
         return updated;
       });
@@ -121,6 +133,19 @@ export const TypingGame: React.FC<TypingGameProps> = ({ onBack }) => {
         return next;
       });
       addStars(5);
+
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        topic: grade === 'pre-primary' ? 'Letter Tracing & Keys' : 'Touch Typing Fluency',
+        subject: 'typing',
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 1,
+        score: 100,
+        hintsUsed: 0,
+        timeSpentSeconds: 5,
+      });
     }
   };
 

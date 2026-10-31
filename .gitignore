@@ -7,3 +7,20 @@ coverage/
 .env*
 !.env.example
 scratch/
+
+# SQLite & Local DB files
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.db.bak
+*.sqlite
+*.sqlite3
+
+# Python cache & virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/

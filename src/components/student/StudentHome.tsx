@@ -4,12 +4,15 @@ import { KindergartenHub } from './KindergartenHub';
 import { PrimarySchoolHub } from './PrimarySchoolHub';
 import { MiddleSchoolHub } from './MiddleSchoolHub';
 import { HighSchoolHub } from './HighSchoolHub';
+import { getDevelopmentalBand } from '../../utils/curriculumUtils';
 
 export const StudentHome: React.FC = () => {
   const { activeStudent } = useApp();
 
+  const band = getDevelopmentalBand(activeStudent.gradeLevel);
+
   // Distinct, differentiated learning ecosystems tailored for each developmental tier
-  switch (activeStudent.gradeLevel) {
+  switch (band) {
     case 'pre-primary':
       return <KindergartenHub />;
     case 'primary':

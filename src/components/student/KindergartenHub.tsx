@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useApp } from '../../context/AppContext';
 import { sounds, speakText } from '../../utils/audio';
+import { AdaptiveRecommendationsCard } from './AdaptiveRecommendationsCard';
+import { CurriculumChapterBrowser } from './CurriculumChapterBrowser';
 import {
   Volume2,
   Award,
@@ -366,6 +368,9 @@ export const KindergartenHub: React.FC = () => {
         </div>
       </div>
 
+      {/* 1.5 🎯 ADAPTIVE LEARNING RECOMMENDATIONS & MASTERY MAP */}
+      <AdaptiveRecommendationsCard />
+
       {/* 2. 🗺️ THE KINDERGARTEN ADVENTURE QUEST PATH */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
@@ -715,6 +720,12 @@ export const KindergartenHub: React.FC = () => {
           </div>
         </div>
       )}
+
+      {/* BALVATIKA / EYFS EARLY YEARS CURRICULUM */}
+      <CurriculumChapterBrowser
+        gradeLevel={activeStudent.gradeLevel}
+        boardCode={activeStudent.boardCode || 'EYFS'}
+      />
 
       {/* 5. ✨ SHAPE & COLOR MAGIC COLLECTOR */}
       <div className="p-6 md:p-8 rounded-[36px] bg-white dark:bg-slate-900 border-3 border-indigo-200 dark:border-indigo-800 shadow-sm">

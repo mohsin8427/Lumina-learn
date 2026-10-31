@@ -10,6 +10,9 @@ import {
   MessageThread,
   Badge,
   Certificate,
+  ActivityAttemptRecord,
+  TopicMasteryRecord,
+  ActivityRecommendation,
 } from '../types';
 import {
   INITIAL_STUDENTS,
@@ -19,8 +22,20 @@ import {
   INITIAL_NOTIFICATIONS,
   INITIAL_MESSAGES,
 } from '../utils/storage';
+import {
+  adaptiveLearningEngine,
+  INITIAL_ACTIVITY_RECORDS,
+} from '../services/adaptiveLearning';
 import { sounds, speakText } from '../utils/audio';
 import confetti from 'canvas-confetti';
+
+export interface AiTutorLaunchContext {
+  subject?: string;
+  chapterTitle?: string;
+  lessonTitle?: string;
+  learningObjectives?: string[];
+  masteryScore?: number;
+}
 
 interface AppContextType {
   // Roles & User
@@ -84,10 +99,120 @@ interface AppContextType {
   // NVIDIA Nemotron AI Tutor
   isAiTutorOpen: boolean;
   setIsAiTutorOpen: (val: boolean) => void;
-  openAiTutor: () => void;
+  openAiTutor: (context?: AiTutorLaunchContext) => void;
+  aiTutorContext: AiTutorLaunchContext | null;
+  setAiTutorContext: (context: AiTutorLaunchContext | null) => void;
+
+  // Adaptive Learning & Student Progress Tracking
+  activityRecords: ActivityAttemptRecord[];
+  recordActivityAttempt: (attempt: Omit<ActivityAttemptRecord, 'id' | 'timestamp' | 'isDemoData'>) => Promise<void>;
+  getTopicMasteries: (studentId?: string) => TopicMasteryRecord[];
+  getRecommendations: (subjectFilter?: Subject) => ActivityRecommendation[];
+  resetStudentProgress: (studentId: string) => void;
+
+  // Routing & Portals
+  currentPath: string;
+  navigate: (path: string) => void;
+  isAuthLoading: boolean;
+
+  // Production Authentication & CSRF
+  currentUser: {
+    id: string;
+    username: string;
+    name: string;
+    role: UserRole;
+    email?: string;
+    studentId?: string;
+    assignedClasses?: any[];
+    linkedChildren?: any[];
+    studentProfile?: any;
+  } | null;
+  login: (credentials: { username: string; password?: string; pin?: string; studentId?: string }) => Promise<boolean>;
+  logout: () => Promise<void>;
+  register: (data: { username: string; password: string; name: string; role?: string; email?: string }) => Promise<boolean>;
+  csrfToken: string | null;
+  authFetch: (url: string, init?: RequestInit) => Promise<Response>;
+  refreshSession: () => Promise<void>;
 }
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
+
+export function resolveAuthorizedPath(
+  requestedPath: string,
+  user: { role: string; [key: string]: any } | null
+): string {
+  // 1. Authenticated User Guards
+  if (user) {
+    if (user.role === 'student') {
+      // Students are strictly confined to /student; blocked from parent, faculty, or login pages
+      if (
+        requestedPath === '/' ||
+        requestedPath === '/login' ||
+        requestedPath.startsWith('/login/') ||
+        requestedPath === '/parent' ||
+        requestedPath === '/teacher' ||
+        requestedPath === '/admin'
+      ) {
+        return '/student';
+      }
+      return requestedPath;
+    }
+
+    if (user.role === 'parent') {
+      // Parents are strictly confined to /parent; blocked from student, faculty, or login pages
+      if (
+        requestedPath === '/' ||
+        requestedPath === '/login' ||
+        requestedPath.startsWith('/login/') ||
+        requestedPath === '/student' ||
+        requestedPath === '/teacher' ||
+        requestedPath === '/admin'
+      ) {
+        return '/parent';
+      }
+      return requestedPath;
+    }
+
+    if (user.role === 'instructor') {
+      if (
+        requestedPath === '/' ||
+        requestedPath === '/login' ||
+        requestedPath.startsWith('/login/') ||
+        requestedPath === '/student' ||
+        requestedPath === '/parent'
+      ) {
+        return '/teacher';
+      }
+      return requestedPath;
+    }
+
+    if (user.role === 'admin') {
+      if (
+        requestedPath === '/' ||
+        requestedPath === '/login' ||
+        requestedPath.startsWith('/login/')
+      ) {
+        return '/admin';
+      }
+      return requestedPath;
+    }
+  }
+
+  // 2. Unauthenticated User Guards
+  if (!user) {
+    if (requestedPath === '/student') {
+      return '/login/student';
+    }
+    if (requestedPath === '/parent') {
+      return '/login/parent';
+    }
+    if (requestedPath === '/teacher' || requestedPath === '/admin') {
+      return '/login';
+    }
+  }
+
+  return requestedPath;
+}
 
 export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   // Load initial states with localStorage persistence fallback
@@ -100,10 +225,15 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     if (saved) {
       try {
         const parsed = JSON.parse(saved);
-        return parsed.map((s: StudentProfile) => ({
-          ...s,
-          screenTimeTodayMinutes: 0, // Reset daily screen time on session start
-        }));
+        const existingIds = new Set(parsed.map((s: StudentProfile) => s.id));
+        const missingInitial = INITIAL_STUDENTS.filter((s) => !existingIds.has(s.id));
+        return [
+          ...parsed.map((s: StudentProfile) => ({
+            ...s,
+            screenTimeTodayMinutes: 0, // Reset daily screen time on session start
+          })),
+          ...missingInitial,
+        ];
       } catch {
         return INITIAL_STUDENTS;
       }
@@ -155,9 +285,137 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   const [activeGame, setActiveGame] = useState<{ subject: Subject; gameId: string } | null>(null);
   const [currentView, setCurrentView] = useState<'main' | 'badges' | 'study-session' | 'tracing' | 'pet-room' | 'quests' | 'worksheets' | 'rhymes'>('main');
   const [isAiTutorOpen, setIsAiTutorOpen] = useState<boolean>(false);
+  const [currentPath, setCurrentPath] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return window.location.pathname || '/';
+    }
+    return '/';
+  });
 
-  const openAiTutor = () => {
+  const [isAuthLoading, setIsAuthLoading] = useState<boolean>(true);
+  const [csrfToken, setCsrfToken] = useState<string | null>(null);
+
+  const [currentUser, setCurrentUser] = useState<{
+    id: string;
+    username: string;
+    name: string;
+    role: UserRole;
+    email?: string;
+    studentId?: string;
+  } | null>(null);
+
+  const getCsrfToken = (): string => {
+    if (csrfToken) return csrfToken;
+    if (typeof document !== 'undefined') {
+      const match = document.cookie.match(/lumina_csrf=([^;]+)/);
+      if (match) return match[1];
+    }
+    return '';
+  };
+
+  const authFetch = async (url: string, init?: RequestInit): Promise<Response> => {
+    const options: RequestInit = init ? { ...init } : {};
+    options.credentials = 'include';
+    const method = (options.method || 'GET').toUpperCase();
+    if (['POST', 'PUT', 'DELETE', 'PATCH'].includes(method)) {
+      const headers = new Headers(options.headers || {});
+      const token = getCsrfToken();
+      if (token && !headers.has('x-csrf-token')) {
+        headers.set('x-csrf-token', token);
+      }
+      options.headers = headers;
+    }
+    return fetch(url, options);
+  };
+
+  const navigate = (path: string) => {
+    const authorized = resolveAuthorizedPath(path, currentUser);
+    if (typeof window !== 'undefined') {
+      if (window.location.pathname !== authorized) {
+        window.history.pushState({}, '', authorized);
+      }
+      setCurrentPath(authorized);
+      window.scrollTo(0, 0);
+    }
+  };
+
+  useEffect(() => {
+    const handlePopState = () => {
+      const raw = window.location.pathname || '/';
+      const authorized = resolveAuthorizedPath(raw, currentUser);
+      if (authorized !== raw && typeof window !== 'undefined') {
+        window.history.replaceState({}, '', authorized);
+      }
+      setCurrentPath(authorized);
+    };
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, [currentUser]);
+
+  // Initialize session and verify cookie state from server
+  const initSession = async () => {
+    try {
+      const res = await fetch('/api/auth/me', { credentials: 'include' });
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.user) {
+          setCurrentUser(data.user);
+          setActiveRoleState(data.user.role as UserRole);
+          if (data.csrfToken) {
+            setCsrfToken(data.csrfToken);
+          }
+          if (data.user.role === 'student' && (data.user.studentProfile?.id || data.user.studentId)) {
+            setActiveStudentIdState(data.user.studentProfile?.id || data.user.studentId);
+          }
+
+          const current = window.location.pathname || '/';
+          const target = resolveAuthorizedPath(current, data.user);
+          if (typeof window !== 'undefined' && window.location.pathname !== target) {
+            window.history.replaceState({}, '', target);
+          }
+          setCurrentPath(target);
+          setIsAuthLoading(false);
+          return;
+        }
+      }
+    } catch {
+      // Degraded/offline fallback
+    }
+
+    // If unauthenticated, redirect protected paths
+    const current = window.location.pathname || '/';
+    const target = resolveAuthorizedPath(current, null);
+    if (typeof window !== 'undefined' && window.location.pathname !== target) {
+      window.history.replaceState({}, '', target);
+    }
+    setCurrentPath(target);
+    setIsAuthLoading(false);
+  };
+
+  useEffect(() => {
+    initSession();
+  }, []);
+
+  // Activity Attempts & Student Learning Progress Records
+  const [activityRecords, setActivityRecords] = useState<ActivityAttemptRecord[]>(() => {
+    const saved = localStorage.getItem('lumina_activity_records');
+    if (saved) {
+      try {
+        return JSON.parse(saved);
+      } catch {
+        return INITIAL_ACTIVITY_RECORDS;
+      }
+    }
+    return INITIAL_ACTIVITY_RECORDS;
+  });
+
+  const [aiTutorContext, setAiTutorContext] = useState<AiTutorLaunchContext | null>(null);
+
+  const openAiTutor = (options?: AiTutorLaunchContext) => {
     sounds.playPop();
+    if (options) {
+      setAiTutorContext(options);
+    }
     setIsAiTutorOpen(true);
   };
 
@@ -228,7 +486,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
 
   // Screen time tracking tick (1 minute increment every 60s while student is active)
   useEffect(() => {
-    if (activeRole !== 'student') return;
+    if (currentUser?.role !== 'student') return;
 
     const interval = setInterval(() => {
       setAllStudents((prev) =>
@@ -245,7 +503,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     }, 60000); // 1 minute in production, ticking regularly
 
     return () => clearInterval(interval);
-  }, [activeRole, activeStudentId]);
+  }, [currentUser, activeStudentId]);
 
   const activeStudent =
     allStudents.find((s) => s.id === activeStudentId) || allStudents[0] || INITIAL_STUDENTS[0];
@@ -264,7 +522,7 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
   // Check if screen time exceeded - only locks if parent explicitly enabled hard lock in settings
   const isScreenTimeLocked =
     Boolean(parentSettings.enableScreenTimeLock) &&
-    activeRole === 'student' &&
+    currentUser?.role === 'student' &&
     !screenTimeOverride &&
     activeStudent.screenTimeTodayMinutes >= parentSettings.dailyLimitMinutes;
 
@@ -445,13 +703,239 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
     setActiveGame(null);
   };
 
+  // Record verified activity attempt and deterministically update student mastery
+  const recordActivityAttempt = async (
+    attemptData: Omit<ActivityAttemptRecord, 'id' | 'timestamp' | 'isDemoData'>
+  ) => {
+    const newRecord: ActivityAttemptRecord = {
+      ...attemptData,
+      id: `attempt-${Date.now()}-${Math.random().toString(36).substring(2, 7)}`,
+      timestamp: new Date().toISOString(),
+      isDemoData: false, // Live real activity recorded by student!
+    };
+
+    const updatedRecords = [...activityRecords, newRecord];
+    setActivityRecords(updatedRecords);
+    try {
+      localStorage.setItem('lumina_activity_records', JSON.stringify(updatedRecords));
+    } catch (err) {
+      console.warn('Failed to persist learning records:', err);
+    }
+
+    // Deterministically recalculate student mastery
+    const summary = adaptiveLearningEngine.getStudentMasterySummary(
+      attemptData.studentId,
+      attemptData.gradeLevel,
+      updatedRecords
+    );
+
+    updateStudent({
+      subjectMastery: summary.subjectMasteryScores,
+      adaptiveDifficulty: summary.adaptiveDifficulties,
+    });
+
+    // Send to backend database if online
+    if (!isOffline) {
+      try {
+        const res = await fetch('/api/progress/attempt', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-user-role': currentUser?.role || 'student',
+            'x-student-id': currentUser?.studentId || activeStudent.id,
+          },
+          credentials: 'include',
+          body: JSON.stringify(newRecord),
+        });
+        if (res.ok) {
+          const resData = await res.json();
+          if (resData.success && resData.updatedTopicMastery) {
+            // Updated with authoritative database-calculated topic mastery
+            setSyncStatus('synced');
+            setLastSyncTime('Just now');
+          }
+        }
+      } catch (err) {
+        console.warn('[Progress Sync]: Local save complete; backend database sync deferred.');
+        setSyncStatus('offline');
+      }
+    }
+  };
+
+  const setActiveRole = (role: UserRole) => {
+    if (currentUser && currentUser.role !== role) {
+      console.warn(`[Security Guard]: Role tampering blocked. User role is authoritatively locked to ${currentUser.role}.`);
+      return;
+    }
+    setActiveRoleState(role);
+    try {
+      localStorage.setItem('lumina_active_role', role);
+    } catch {}
+  };
+
+  const effectiveActiveRole: UserRole = currentUser ? (currentUser.role as UserRole) : activeRole;
+
+  const setActiveStudentId = (id: string) => {
+    // Authoritative check: If authenticated as student, lock strictly to the learner's own profile
+    if (currentUser?.role === 'student') {
+      const authorizedId = currentUser.studentId || (currentUser as any).studentProfile?.id;
+      if (authorizedId && id !== authorizedId) {
+        console.warn('[Security Guard]: Students cannot view or switch to peer learner profiles.');
+        return;
+      }
+    }
+    setActiveStudentIdState(id);
+    try {
+      localStorage.setItem('lumina_active_student_id', id);
+    } catch {}
+  };
+
+  const login = async (credentials: {
+    username: string;
+    password?: string;
+    pin?: string;
+    studentId?: string;
+  }): Promise<boolean> => {
+    try {
+      if (credentials.pin && credentials.studentId) {
+        const res = await fetch('/api/auth/student-pin-login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'include',
+          body: JSON.stringify({
+            studentId: credentials.studentId,
+            pin: credentials.pin,
+          }),
+        });
+        const data = await res.json();
+        if (data.success && data.user) {
+          setCurrentUser(data.user);
+          setActiveRoleState('student');
+          if (data.csrfToken) {
+            setCsrfToken(data.csrfToken);
+          }
+          if (data.user.studentId) {
+            setActiveStudentIdState(data.user.studentId);
+          }
+          navigate('/student');
+          return true;
+        }
+        return false;
+      }
+
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({
+          username: credentials.username,
+          password: credentials.password,
+        }),
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setCurrentUser(data.user);
+        setActiveRoleState(data.user.role as UserRole);
+        if (data.csrfToken) {
+          setCsrfToken(data.csrfToken);
+        }
+        if (data.user.role === 'student' && data.user.studentId) {
+          setActiveStudentIdState(data.user.studentId);
+          navigate('/student');
+        } else if (data.user.role === 'parent') {
+          navigate('/parent');
+        } else if (data.user.role === 'instructor') {
+          navigate('/teacher');
+        } else if (data.user.role === 'admin') {
+          navigate('/admin');
+        } else {
+          navigate('/');
+        }
+        return true;
+      }
+      return false;
+    } catch (err) {
+      console.error('[Login Error]:', err);
+      return false;
+    }
+  };
+
+  const logout = async (): Promise<void> => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'include',
+      });
+    } catch (err) {
+      console.warn('[Logout Error]:', err);
+    }
+    setCurrentUser(null);
+    setCsrfToken(null);
+    setActiveRoleState('student');
+    localStorage.removeItem('lumina_active_role');
+    navigate('/');
+  };
+
+  const register = async (regData: {
+    username: string;
+    password: string;
+    name: string;
+    role?: string;
+    email?: string;
+  }): Promise<boolean> => {
+    try {
+      const res = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify(regData),
+      });
+      const data = await res.json();
+      if (data.success && data.user) {
+        setCurrentUser(data.user);
+        setActiveRoleState(data.user.role as UserRole);
+        return true;
+      }
+      return false;
+    } catch {
+      return false;
+    }
+  };
+
+  const getTopicMasteries = (studentId?: string): TopicMasteryRecord[] => {
+    const targetId = studentId || activeStudent.id;
+    const targetStudent = allStudents.find((s) => s.id === targetId) || activeStudent;
+    return adaptiveLearningEngine.getStudentMasterySummary(
+      targetId,
+      targetStudent.gradeLevel,
+      activityRecords
+    ).topicMasteries;
+  };
+
+  const getRecommendations = (subjectFilter?: Subject): ActivityRecommendation[] => {
+    return adaptiveLearningEngine.getNextActivityRecommendations(
+      activeStudent.id,
+      activeStudent.gradeLevel,
+      subjectFilter,
+      activityRecords
+    );
+  };
+
+  const resetStudentProgress = (studentId: string) => {
+    setActivityRecords((prev) => {
+      const filtered = prev.filter((r) => r.studentId !== studentId || r.isDemoData);
+      localStorage.setItem('lumina_activity_records', JSON.stringify(filtered));
+      return filtered;
+    });
+  };
+
   return (
     <AppContext.Provider
       value={{
-        activeRole,
-        setActiveRole: setActiveRoleState,
+        activeRole: effectiveActiveRole,
+        setActiveRole,
         activeStudent,
-        setActiveStudentId: setActiveStudentIdState,
+        setActiveStudentId,
         allStudents,
         updateStudent,
         badges,
@@ -491,6 +975,23 @@ export const AppProvider: React.FC<{ children: ReactNode }> = ({ children }) => 
         isAiTutorOpen,
         setIsAiTutorOpen,
         openAiTutor,
+        aiTutorContext,
+        setAiTutorContext,
+        activityRecords,
+        recordActivityAttempt,
+        getTopicMasteries,
+        getRecommendations,
+        resetStudentProgress,
+        currentUser,
+        login,
+        logout,
+        register,
+        currentPath,
+        navigate,
+        isAuthLoading,
+        csrfToken,
+        authFetch,
+        refreshSession: initSession,
       }}
     >
       {children}

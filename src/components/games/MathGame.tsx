@@ -8,8 +8,17 @@ interface MathGameProps {
 }
 
 export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
-  const { activeStudent, addStars, unlockBadge, readAloud, updateStudent } = useApp();
+  const { activeStudent, addStars, unlockBadge, readAloud, updateStudent, recordActivityAttempt } = useApp();
   const grade = activeStudent.gradeLevel;
+
+  const mathTopic =
+    grade === 'pre-primary'
+      ? 'Star Bubble Counting (1-5)'
+      : grade === 'primary'
+      ? 'Fraction Pizza Slices & Halves'
+      : grade === 'middle-school'
+      ? 'Two-Step Algebraic Equations (ax + b = c)'
+      : 'Calculus: Limits & Derivatives';
 
   // Grade-dependent game modes:
   // Pre-primary: Bubble Count (Pop numbers 1 to 5 or count animals)
@@ -96,6 +105,19 @@ export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
       setScore((s) => s + 15);
       setStreak((st) => st + 1);
 
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        subject: 'math',
+        topic: mathTopic,
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 1,
+        score: 100,
+        hintsUsed: 0,
+        timeSpentSeconds: 35,
+      });
+
       if (streak >= 2) {
         unlockBadge('badge-bubble-pop');
       }
@@ -107,6 +129,18 @@ export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
     } else if (nextPopped.length > targetCount) {
       sounds.playGentleBoing();
       setFeedbackMsg(`Oops, that's more than ${targetCount}. Let's reset!`);
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        subject: 'math',
+        topic: mathTopic,
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 0,
+        score: 0,
+        hintsUsed: 1,
+        timeSpentSeconds: 20,
+      });
       setTimeout(() => {
         setPoppedBubbles([]);
         setFeedbackMsg(null);
@@ -131,6 +165,19 @@ export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
       setScore((s) => s + 20);
       setStreak((st) => st + 1);
 
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        subject: 'math',
+        topic: mathTopic,
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 1,
+        score: 100,
+        hintsUsed: 0,
+        timeSpentSeconds: 45,
+      });
+
       if (streak >= 2) {
         unlockBadge('badge-math-whiz');
       }
@@ -144,6 +191,18 @@ export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
       setFeedbackMsg(
         `Not quite! You selected ${selectedSlices.length} slices, but we need ${fractionTarget.numerator}. Try again!`
       );
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        subject: 'math',
+        topic: mathTopic,
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 0,
+        score: 0,
+        hintsUsed: 1,
+        timeSpentSeconds: 30,
+      });
     }
   };
 
@@ -156,6 +215,19 @@ export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
       setScore((s) => s + 25);
       setStreak((st) => st + 1);
 
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        subject: 'math',
+        topic: mathTopic,
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 1,
+        score: 100,
+        hintsUsed: 0,
+        timeSpentSeconds: 50,
+      });
+
       setTimeout(() => {
         setRound((r) => r + 1);
         generateNewRound();
@@ -163,6 +235,18 @@ export const MathGame: React.FC<MathGameProps> = ({ onBack }) => {
     } else {
       sounds.playGentleBoing();
       setFeedbackMsg(`Try again! Hint: subtract the constant first.`);
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        subject: 'math',
+        topic: mathTopic,
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 0,
+        score: 0,
+        hintsUsed: 1,
+        timeSpentSeconds: 40,
+      });
     }
   };
 

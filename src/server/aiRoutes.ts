@@ -3,6 +3,7 @@ import { nemotronService, GradeTier, TargetModelRole } from './nemotronService';
 import { validateStudentInput } from './safetyFilter';
 import { aiRateLimiter } from './rateLimiter';
 import { runComprehensiveAudit } from './evalSuite';
+import { ttsService } from './ttsService';
 
 export const aiRouter = Router();
 
@@ -298,6 +299,14 @@ aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
       studentName,
       studentId,
       targetModel = 'primary',
+      languagePreference = 'hinglish',
+      boardCode,
+      academicStream,
+      chapterTitle,
+      lessonTitle,
+      learningObjectives,
+      masteryScore,
+      teachingMode,
     } = req.body;
 
     const customKey =
@@ -318,9 +327,7 @@ aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
 
     // 2. Validate and sanitize school context & identity parameters
     const validGradeTiers: GradeTier[] = ['pre-primary', 'kindergarten', 'primary', 'middle-school', 'high-school'];
-    const sanitizedGradeLevel: GradeTier = validGradeTiers.includes(gradeLevel as GradeTier)
-      ? (gradeLevel as GradeTier)
-      : 'primary';
+    const sanitizedGradeLevel = String(gradeLevel || 'primary').slice(0, 30);
 
     const sanitizedStudentName =
       typeof studentName === 'string' && studentName.trim().length > 0
@@ -331,6 +338,24 @@ aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
       typeof subject === 'string' && subject.trim().length > 0
         ? subject.trim().slice(0, 40)
         : undefined;
+
+    const validLanguages = ['hinglish', 'english', 'hindi'];
+    const sanitizedLanguage = validLanguages.includes(languagePreference)
+      ? (languagePreference as 'hinglish' | 'english' | 'hindi')
+      : 'hinglish';
+
+    const sanitizedBoardCode = typeof boardCode === 'string' ? boardCode.slice(0, 20) : undefined;
+    const sanitizedStream = typeof academicStream === 'string' ? academicStream.slice(0, 20) : undefined;
+    const sanitizedChapter = typeof chapterTitle === 'string' ? chapterTitle.slice(0, 100) : undefined;
+    const sanitizedLesson = typeof lessonTitle === 'string' ? lessonTitle.slice(0, 100) : undefined;
+    const sanitizedObjectives = Array.isArray(learningObjectives)
+      ? learningObjectives.map((o) => String(o).slice(0, 150)).slice(0, 5)
+      : undefined;
+    const sanitizedMastery = typeof masteryScore === 'number' && !isNaN(masteryScore)
+      ? Math.max(0, Math.min(100, Math.round(masteryScore)))
+      : undefined;
+    const validModes = ['explain', 'hint', 'deep_dive', 'practice'];
+    const sanitizedMode = validModes.includes(teachingMode) ? teachingMode : undefined;
 
     // Sanitize conversation history: ensure role is user or assistant and content is non-empty string
     const sanitizedHistory = Array.isArray(history)
@@ -352,6 +377,14 @@ aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
       studentName: sanitizedStudentName,
       targetModel: targetModel as TargetModelRole,
       customApiKey: customKey,
+      languagePreference: sanitizedLanguage,
+      boardCode: sanitizedBoardCode,
+      academicStream: sanitizedStream,
+      chapterTitle: sanitizedChapter,
+      lessonTitle: sanitizedLesson,
+      learningObjectives: sanitizedObjectives,
+      masteryScore: sanitizedMastery,
+      teachingMode: sanitizedMode,
     });
 
     res.json({
@@ -362,6 +395,9 @@ aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
         studentName: sanitizedStudentName,
         gradeLevel: sanitizedGradeLevel,
         subject: sanitizedSubject || 'General',
+        languagePreference: sanitizedLanguage,
+        boardCode: sanitizedBoardCode,
+        academicStream: sanitizedStream,
       },
     });
   } catch (err: any) {
@@ -373,3 +409,65 @@ aiRouter.post('/chat', aiRateLimiter, async (req: Request, res: Response) => {
     });
   }
 });
+
+// GET /api/ai/tts/status - Check Indian English Neural TTS status and availability
+aiRouter.get('/tts/status', async (_req: Request, res: Response) => {
+  try {
+    const status = await ttsService.getStatus();
+    res.json({ success: true, ...status });
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      available: false,
+      error: err.message,
+      fallback: 'browser-web-speech',
+    });
+  }
+});
+
+// POST /api/ai/tts/synthesize - Synthesize speech using self-hosted neural engine
+aiRouter.post('/tts/synthesize', async (req: Request, res: Response) => {
+  try {
+    const { text, speed, language, profile, clause_pause_ms, sentence_pause_ms, idea_pause_ms, question_pause_ms } = req.body || {};
+    if (!text || typeof text !== 'string' || text.trim().length === 0) {
+      res.status(400).json({ success: false, error: 'Text string is required for speech synthesis' });
+      return;
+    }
+
+    if (text.length > 3000) {
+      res.status(400).json({ success: false, error: 'Text exceeds maximum length of 3000 characters' });
+      return;
+    }
+
+    const result = await ttsService.synthesize({
+      text: text.trim(),
+      speed: typeof speed === 'number' ? speed : 1.0,
+      language: typeof language === 'string' ? language : 'hinglish',
+      profile: typeof profile === 'string' ? profile : 'profile-e',
+      clause_pause_ms: typeof clause_pause_ms === 'number' ? clause_pause_ms : undefined,
+      sentence_pause_ms: typeof sentence_pause_ms === 'number' ? sentence_pause_ms : undefined,
+      idea_pause_ms: typeof idea_pause_ms === 'number' ? idea_pause_ms : undefined,
+      question_pause_ms: typeof question_pause_ms === 'number' ? question_pause_ms : undefined,
+    });
+
+    if (!result) {
+      res.status(503).json({
+        success: false,
+        fallback: true,
+        error: 'Local neural TTS microservice is offline on port 5002. Fallback to Browser Web Speech API.',
+      });
+      return;
+    }
+
+    res.setHeader('Content-Type', result.contentType);
+    res.setHeader('Content-Length', result.buffer.length);
+    res.send(result.buffer);
+  } catch (err: any) {
+    res.status(500).json({
+      success: false,
+      fallback: true,
+      error: err.message || 'Failed to synthesize neural audio',
+    });
+  }
+});
+

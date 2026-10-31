@@ -2,6 +2,8 @@ import React from 'react';
 import { useApp } from '../../context/AppContext';
 import { Subject } from '../../types';
 import { sounds } from '../../utils/audio';
+import { AdaptiveRecommendationsCard } from './AdaptiveRecommendationsCard';
+import { CurriculumChapterBrowser } from './CurriculumChapterBrowser';
 import {
   Sparkles,
   BookOpen,
@@ -227,6 +229,15 @@ export const PrimarySchoolHub: React.FC = () => {
           <ChevronRight className="w-5 h-5 text-purple-500" />
         </button>
       </div>
+
+      {/* ADAPTIVE LEARNING RECOMMENDATIONS & MASTERY MAP */}
+      <AdaptiveRecommendationsCard />
+
+      {/* CBSE/NCERT OFFICIAL CURRICULUM CHAPTERS & LESSONS */}
+      <CurriculumChapterBrowser
+        gradeLevel={activeStudent.gradeLevel}
+        boardCode={activeStudent.boardCode || 'CBSE'}
+      />
 
       {/* PRIMARY SUBJECT MODULES GRID */}
       <div>

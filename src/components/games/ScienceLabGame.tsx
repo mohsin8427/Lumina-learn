@@ -8,7 +8,7 @@ interface ScienceLabGameProps {
 }
 
 export const ScienceLabGame: React.FC<ScienceLabGameProps> = ({ onBack }) => {
-  const { addStars, unlockBadge, readAloud } = useApp();
+  const { addStars, unlockBadge, readAloud, activeStudent, recordActivityAttempt } = useApp();
 
   const [activeTab, setActiveTab] = useState<'photosynthesis' | 'circuit'>('photosynthesis');
 
@@ -30,6 +30,19 @@ export const ScienceLabGame: React.FC<ScienceLabGameProps> = ({ onBack }) => {
   const isOptimal = efficiency >= 88;
 
   const handleTestReaction = () => {
+    recordActivityAttempt({
+      studentId: activeStudent.id,
+      topic: 'Photosynthesis',
+      subject: 'science',
+      gradeLevel: activeStudent.gradeLevel,
+      activityType: 'interactive_game',
+      totalQuestions: 1,
+      correctAnswers: isOptimal ? 1 : 0,
+      score: efficiency,
+      hintsUsed: 0,
+      timeSpentSeconds: 20,
+    });
+
     if (isOptimal) {
       sounds.playCelebration();
       addStars(35);
@@ -46,6 +59,18 @@ export const ScienceLabGame: React.FC<ScienceLabGameProps> = ({ onBack }) => {
     if (next) {
       sounds.playStarChime();
       addStars(15);
+      recordActivityAttempt({
+        studentId: activeStudent.id,
+        topic: 'Electric Circuits',
+        subject: 'science',
+        gradeLevel: activeStudent.gradeLevel,
+        activityType: 'interactive_game',
+        totalQuestions: 1,
+        correctAnswers: 1,
+        score: 100,
+        hintsUsed: 0,
+        timeSpentSeconds: 10,
+      });
     }
   };
 

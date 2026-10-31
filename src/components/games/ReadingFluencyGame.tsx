@@ -57,7 +57,7 @@ const PASSAGES: Passage[] = [
 ];
 
 export const ReadingFluencyGame: React.FC<ReadingFluencyGameProps> = ({ onBack }) => {
-  const { activeStudent, addStars, unlockBadge, readAloud } = useApp();
+  const { activeStudent, addStars, unlockBadge, readAloud, recordActivityAttempt } = useApp();
   const currentGrade = activeStudent.gradeLevel;
 
   const currentPassage =
@@ -122,7 +122,28 @@ export const ReadingFluencyGame: React.FC<ReadingFluencyGameProps> = ({ onBack }
     setSelectedOption(idx);
     setIsAnswered(true);
 
-    if (idx === currentPassage.correctAnswer) {
+    const isCorrect = idx === currentPassage.correctAnswer;
+    const topic =
+      currentGrade === 'pre-primary'
+        ? 'Alphabet & Phonics'
+        : currentGrade === 'high-school'
+        ? 'Literary Analysis'
+        : 'Reading Comprehension';
+
+    recordActivityAttempt({
+      studentId: activeStudent.id,
+      topic,
+      subject: 'english',
+      gradeLevel: activeStudent.gradeLevel,
+      activityType: 'interactive_game',
+      totalQuestions: 1,
+      correctAnswers: isCorrect ? 1 : 0,
+      score: isCorrect ? 100 : 0,
+      hintsUsed: 0,
+      timeSpentSeconds: elapsedSeconds > 0 ? elapsedSeconds : 20,
+    });
+
+    if (isCorrect) {
       sounds.playCelebration();
       addStars(30);
       unlockBadge('badge-reading-hero');

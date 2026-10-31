@@ -20,6 +20,10 @@ import { PrintableWorksheets } from './components/parent/PrintableWorksheets';
 import { KidsRhymesRoom } from './components/rhymes/KidsRhymesRoom';
 import { ScreenTimeOverlay } from './components/common/ScreenTimeOverlay';
 import { NemotronTutor } from './components/ai/NemotronTutor';
+import { StudentLoginPage } from './components/auth/StudentLoginPage';
+import { ParentLoginPage } from './components/auth/ParentLoginPage';
+import { StaffLoginPage } from './components/auth/StaffLoginPage';
+import { PortalSelectPage } from './components/auth/PortalSelectPage';
 import { ShieldCheck, Wifi, Clock, Heart } from 'lucide-react';
 
 const MainAppContent: React.FC = () => {
@@ -29,90 +33,196 @@ const MainAppContent: React.FC = () => {
     exitGame,
     currentView,
     setCurrentView,
+    currentPath,
+    navigate,
+    currentUser,
+    isAuthLoading,
   } = useApp();
 
-  // If a game is currently playing, render game view
-  if (activeGame) {
+  // 0. Smooth loading splash while session is verifying
+  if (isAuthLoading) {
     return (
-      <div className="py-6 px-4 sm:px-6 lg:px-8">
-        {activeGame.subject === 'math' && <MathGame onBack={exitGame} />}
-        {activeGame.subject === 'english' && <ReadingFluencyGame onBack={exitGame} />}
-        {activeGame.subject === 'typing' && <TypingGame onBack={exitGame} />}
-        {activeGame.subject === 'coding' && <CodingGame onBack={exitGame} />}
-        {activeGame.subject === 'science' && <ScienceLabGame onBack={exitGame} />}
+      <div className="min-h-[60vh] flex flex-col items-center justify-center p-6 animate-fadeIn">
+        <div className="w-12 h-12 rounded-2xl bg-gradient-to-tr from-amber-400 via-rose-400 to-indigo-500 flex items-center justify-center text-white text-2xl shadow-md animate-pulse mb-3">
+          ✨
+        </div>
+        <div className="text-sm font-extrabold text-slate-700 dark:text-slate-300 font-fun">
+          Loading LuminaLearn Academy...
+        </div>
       </div>
     );
   }
 
-  // If viewing Badges cabinet
-  if (currentView === 'badges') {
+  // 1. Dedicated Student Login View
+  if (currentPath === '/login/student') {
+    return (
+      <StudentLoginPage
+        onBack={() => navigate('/')}
+        onSuccess={() => navigate('/student')}
+      />
+    );
+  }
+
+  // 2. Dedicated Parent Login View
+  if (currentPath === '/login/parent') {
+    return (
+      <ParentLoginPage
+        onBack={() => navigate('/')}
+        onSuccess={() => navigate('/parent')}
+      />
+    );
+  }
+
+  // 3. Dedicated Faculty & Staff Login View
+  if (currentPath === '/login') {
+    return (
+      <StaffLoginPage
+        onBack={() => navigate('/')}
+        onSuccess={(role) => navigate(role === 'admin' ? '/admin' : '/teacher')}
+      />
+    );
+  }
+
+  // 4. Unauthenticated Access Protection & Portal Selection Hub
+  if (!currentUser) {
+    if (currentPath === '/student') {
+      return (
+        <StudentLoginPage
+          onBack={() => navigate('/')}
+          onSuccess={() => navigate('/student')}
+        />
+      );
+    }
+    if (currentPath === '/parent') {
+      return (
+        <ParentLoginPage
+          onBack={() => navigate('/')}
+          onSuccess={() => navigate('/parent')}
+        />
+      );
+    }
+    if (currentPath === '/teacher' || currentPath === '/admin') {
+      return (
+        <StaffLoginPage
+          onBack={() => navigate('/')}
+          onSuccess={(role) => navigate(role === 'admin' ? '/admin' : '/teacher')}
+        />
+      );
+    }
+    return (
+      <PortalSelectPage
+        onSelectStudent={() => navigate('/login/student')}
+        onSelectParent={() => navigate('/login/parent')}
+        onSelectTeacher={() => navigate('/login')}
+        onSelectAdmin={() => navigate('/login')}
+      />
+    );
+  }
+
+  // 4. Authenticated Student Portal (Authoritative: currentUser.role === 'student')
+  if (currentUser.role === 'student') {
+    // 4.1 Interactive Educational Games
+    if (activeGame) {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          {activeGame.subject === 'math' && <MathGame onBack={exitGame} />}
+          {activeGame.subject === 'english' && <ReadingFluencyGame onBack={exitGame} />}
+          {activeGame.subject === 'typing' && <TypingGame onBack={exitGame} />}
+          {activeGame.subject === 'coding' && <CodingGame onBack={exitGame} />}
+          {activeGame.subject === 'science' && <ScienceLabGame onBack={exitGame} />}
+        </div>
+      );
+    }
+
+    // 4.2 Student Overlays (Badges, quests, pet room, rhymes, worksheets, study session)
+    if (currentView === 'badges') {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <BadgeCabinet onBack={() => setCurrentView('main')} />
+        </div>
+      );
+    }
+    if (currentView === 'study-session') {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <GroupStudySession onBack={() => setCurrentView('main')} />
+        </div>
+      );
+    }
+    if (currentView === 'tracing') {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <LetterTracingGame onBack={() => setCurrentView('main')} />
+        </div>
+      );
+    }
+    if (currentView === 'pet-room') {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <CompanionPetRoom onBack={() => setCurrentView('main')} />
+        </div>
+      );
+    }
+    if (currentView === 'quests') {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <DailyQuestBoard onBack={() => setCurrentView('main')} />
+        </div>
+      );
+    }
+    if (currentView === 'worksheets') {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <PrintableWorksheets onBack={() => setCurrentView('main')} />
+        </div>
+      );
+    }
+    if (currentView === 'rhymes') {
+      return (
+        <div className="py-6 px-4 sm:px-6 lg:px-8">
+          <KidsRhymesRoom onBack={() => setCurrentView('main')} />
+        </div>
+      );
+    }
+
     return (
       <div className="py-6 px-4 sm:px-6 lg:px-8">
-        <BadgeCabinet onBack={() => setCurrentView('main')} />
+        <StudentHome />
       </div>
     );
   }
 
-  // If viewing Group Study Session
-  if (currentView === 'study-session') {
+  // 5. Authenticated Parent Portal (Authoritative: currentUser.role === 'parent')
+  if (currentUser.role === 'parent') {
     return (
       <div className="py-6 px-4 sm:px-6 lg:px-8">
-        <GroupStudySession onBack={() => setCurrentView('main')} />
+        <ParentDashboard />
       </div>
     );
   }
 
-  // If viewing Letter Tracing Canvas
-  if (currentView === 'tracing') {
+  // 6. Authenticated Faculty Portal (Authoritative: currentUser.role === 'instructor')
+  if (currentUser.role === 'instructor') {
     return (
       <div className="py-6 px-4 sm:px-6 lg:px-8">
-        <LetterTracingGame onBack={() => setCurrentView('main')} />
+        <TeacherDashboard />
       </div>
     );
   }
 
-  // If viewing Companion Pet Sanctuary
-  if (currentView === 'pet-room') {
+  // 7. Authenticated Administrator Portal (Authoritative: currentUser.role === 'admin')
+  if (currentUser.role === 'admin') {
     return (
       <div className="py-6 px-4 sm:px-6 lg:px-8">
-        <CompanionPetRoom onBack={() => setCurrentView('main')} />
+        <AdminPortal />
       </div>
     );
   }
 
-  // If viewing Daily Quests
-  if (currentView === 'quests') {
-    return (
-      <div className="py-6 px-4 sm:px-6 lg:px-8">
-        <DailyQuestBoard onBack={() => setCurrentView('main')} />
-      </div>
-    );
-  }
-
-  // If viewing Printable Worksheets
-  if (currentView === 'worksheets') {
-    return (
-      <div className="py-6 px-4 sm:px-6 lg:px-8">
-        <PrintableWorksheets onBack={() => setCurrentView('main')} />
-      </div>
-    );
-  }
-
-  // If viewing Nursery Rhymes Sing-Along Room
-  if (currentView === 'rhymes') {
-    return (
-      <div className="py-6 px-4 sm:px-6 lg:px-8">
-        <KidsRhymesRoom onBack={() => setCurrentView('main')} />
-      </div>
-    );
-  }
-
+  // Fallback default
   return (
     <div className="py-6 px-4 sm:px-6 lg:px-8">
-      {activeRole === 'student' && <StudentHome />}
-      {activeRole === 'parent' && <ParentDashboard />}
-      {activeRole === 'instructor' && <TeacherDashboard />}
-      {activeRole === 'admin' && <AdminPortal />}
+      <StudentHome />
     </div>
   );
 };
@@ -127,14 +237,11 @@ export default function App() {
           <MainAppContent />
         </main>
 
-        {/* Global Floating Screen Time Banner (Learner role only) */}
-        <ScreenTimeOverlay />
+        {/* Global Floating Overlays (Scoped strictly to authenticated student on /student) */}
+        <StudentOverlays />
 
         {/* Global Certificate Modal */}
         <CertificateModalWrapper />
-
-        {/* NVIDIA Nemotron AI Tutor Modal & Floating Widget */}
-        <NemotronTutorWrapper />
 
         {/* Quiet Footer */}
         <footer className="mt-auto py-6 border-t border-slate-200 dark:border-slate-800 text-xs text-slate-500 dark:text-slate-400 bg-white dark:bg-slate-900">
@@ -146,7 +253,7 @@ export default function App() {
               <span>·</span>
               <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-semibold">
                 <ShieldCheck className="w-3.5 h-3.5" />
-                COPPA Certified Safe & Ad-Free
+                COPPA-Compliant Architecture · Ad-Free Learning
               </span>
             </div>
 
@@ -164,6 +271,21 @@ export default function App() {
   );
 }
 
+// Student Overlays: Rendered only for authenticated student in student portal
+const StudentOverlays: React.FC = () => {
+  const { currentUser, currentPath } = useApp();
+  const isStudentPortal = currentUser?.role === 'student' && currentPath === '/student';
+
+  if (!isStudentPortal) return null;
+
+  return (
+    <>
+      <ScreenTimeOverlay />
+      <NemotronTutorWrapper />
+    </>
+  );
+};
+
 // Helper wrapper to access context certificate
 const CertificateModalWrapper: React.FC = () => {
   const { activeCertificate, setActiveCertificate } = useApp();
@@ -177,19 +299,24 @@ const CertificateModalWrapper: React.FC = () => {
 
 // Helper wrapper for NVIDIA Nemotron AI Tutor
 const NemotronTutorWrapper: React.FC = () => {
-  const { isAiTutorOpen, setIsAiTutorOpen, openAiTutor, activeRole } = useApp();
+  const { isAiTutorOpen, setIsAiTutorOpen, openAiTutor, aiTutorContext } = useApp();
 
   return (
     <>
       <NemotronTutor
         isOpen={isAiTutorOpen}
         onClose={() => setIsAiTutorOpen(false)}
+        initialSubject={aiTutorContext?.subject}
+        initialChapterTitle={aiTutorContext?.chapterTitle}
+        initialLessonTitle={aiTutorContext?.lessonTitle}
+        initialLearningObjectives={aiTutorContext?.learningObjectives}
+        initialMasteryScore={aiTutorContext?.masteryScore}
       />
 
       {/* Floating interactive launcher button */}
-      {!isAiTutorOpen && activeRole === 'student' && (
+      {!isAiTutorOpen && (
         <button
-          onClick={openAiTutor}
+          onClick={() => openAiTutor()}
           title="Ask Nemo (NVIDIA Nemotron AI Tutor)"
           className="fixed bottom-6 right-6 z-40 p-3 sm:px-4 sm:py-3 rounded-full bg-gradient-to-tr from-emerald-500 via-teal-500 to-indigo-600 text-white shadow-xl hover:shadow-2xl hover:scale-105 active:scale-95 transition-all flex items-center gap-2 border-2 border-white/60 dark:border-slate-800 cursor-pointer group"
         >

@@ -16,7 +16,7 @@ interface BotPosition {
 }
 
 export const CodingGame: React.FC<CodingGameProps> = ({ onBack }) => {
-  const { activeStudent, addStars, unlockBadge, readAloud } = useApp();
+  const { activeStudent, addStars, unlockBadge, readAloud, recordActivityAttempt } = useApp();
 
   const GRID_SIZE = 5;
   const START_POS: BotPosition = { x: 0, y: 4, direction: 0 };
@@ -102,8 +102,30 @@ export const CodingGame: React.FC<CodingGameProps> = ({ onBack }) => {
 
     setIsRunning(false);
 
+    const reachedGoal = cur.x === GOAL_POS.x && cur.y === GOAL_POS.y;
+    const isSuccess = reachedGoal && gotGem;
+    const topic =
+      activeStudent.gradeLevel === 'pre-primary'
+        ? 'Sequencing & Direction'
+        : activeStudent.gradeLevel === 'high-school'
+        ? 'Algorithms & Data Structures'
+        : 'Algorithmic Loops';
+
+    recordActivityAttempt({
+      studentId: activeStudent.id,
+      topic,
+      subject: 'coding',
+      gradeLevel: activeStudent.gradeLevel,
+      activityType: 'interactive_game',
+      totalQuestions: 1,
+      correctAnswers: isSuccess ? 1 : 0,
+      score: isSuccess ? 100 : reachedGoal ? 70 : 30,
+      hintsUsed: 0,
+      timeSpentSeconds: 20,
+    });
+
     // Check goal condition
-    if (cur.x === GOAL_POS.x && cur.y === GOAL_POS.y) {
+    if (reachedGoal) {
       if (gotGem) {
         sounds.playCelebration();
         setMessage('🌟 Fantastic! Robot collected the gem and reached the goal flag!');

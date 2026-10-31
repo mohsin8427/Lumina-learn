@@ -1,0 +1,384 @@
+// Prisma Schema for LuminaLearn Academy — PostgreSQL Production Deployment Target
+// Use this file for production staging and deployment against a PostgreSQL server
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+// -----------------------------------------------------------------
+// 1. Users and Authentication
+// -----------------------------------------------------------------
+model User {
+  id           String    @id @default(cuid())
+  email        String?   @unique // Optional for students to minimize PII under COPPA
+  username     String    @unique
+  passwordHash String
+  role         String    // 'student' | 'parent' | 'instructor' | 'admin'
+  name         String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  // Relationships
+  studentProfile   StudentProfile?
+  parentChildren   ParentChildRelation[] @relation("ParentToRelations")
+  teacherClasses   TeacherClass[]
+  auditEvents      AuditEvent[]
+  sessions         Session[]
+  parentalConsents ParentalConsent[]
+
+  @@index([role])
+  @@index([username])
+}
+
+// -----------------------------------------------------------------
+// 2. Student / Learner Profiles
+// -----------------------------------------------------------------
+model StudentProfile {
+  id                      String    @id @default(cuid())
+  userId                  String    @unique
+  user                    User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                    String
+  gradeLevel              String    // 'kindergarten' | 'primary' | 'middle' | 'high'
+  avatar                  String    @default("🦁")
+  stars                   Int       @default(0)
+  level                   Int       @default(1)
+  streakDays              Int       @default(1)
+  dailyScreenLimitMinutes Int       @default(60)
+  parentPin               String    @default("1234")
+  className               String    @default("Grade 3 - Alpha")
+  teacherLead             String    @default("Ms. Sarah Jenkins")
+  academicStream          String?   // 'science' | 'commerce' | 'humanities' (for senior secondary)
+  boardCode               String    @default("CBSE") // 'CBSE' | 'NCERT' | 'EYFS'
+  createdAt               DateTime  @default(now())
+  updatedAt               DateTime  @updatedAt
+
+  // Relationships
+  parentRelations  ParentChildRelation[]   @relation("StudentToRelations")
+  enrollments      ClassEnrollment[]
+  activityAttempts ActivityAttempt[]
+  masterySnapshots TopicMasterySnapshot[]
+  parentalConsents ParentalConsent[]
+  lessonProgress   StudentLessonProgress[]
+
+  @@index([gradeLevel])
+  @@index([className])
+  @@index([boardCode])
+}
+
+// -----------------------------------------------------------------
+// 3. Parent–Child Verified Links (Scoped Access)
+// -----------------------------------------------------------------
+model ParentChildRelation {
+  id               String         @id @default(cuid())
+  parentId         String
+  parent           User           @relation("ParentToRelations", fields: [parentId], references: [id], onDelete: Cascade)
+  studentId        String
+  student          StudentProfile @relation("StudentToRelations", fields: [studentId], references: [id], onDelete: Cascade)
+  relationshipType String         @default("parent") // 'mother' | 'father' | 'guardian'
+  verified         Boolean        @default(true)
+  consentGivenAt   DateTime?
+  createdAt        DateTime       @default(now())
+  updatedAt        DateTime       @updatedAt
+
+  @@unique([parentId, studentId])
+  @@index([parentId])
+  @@index([studentId])
+}
+
+// -----------------------------------------------------------------
+// 4. Teacher–Class Assignments
+// -----------------------------------------------------------------
+model TeacherClass {
+  id           String    @id @default(cuid())
+  teacherId    String
+  teacher      User      @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  className    String    // e.g. "Grade 3 - Alpha"
+  gradeLevel   String    // 'primary'
+  subject      String    @default("all")
+  academicYear String    @default("2026-2027")
+  createdAt    DateTime  @default(now())
+
+  @@unique([teacherId, className])
+  @@index([teacherId])
+  @@index([className])
+}
+
+// -----------------------------------------------------------------
+// 5. Classes and Student Enrollments
+// -----------------------------------------------------------------
+model ClassEnrollment {
+  id         String         @id @default(cuid())
+  studentId  String
+  student    StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  className  String
+  enrolledAt DateTime       @default(now())
+  status     String         @default("active") // 'active' | 'completed' | 'transferred'
+
+  @@unique([studentId, className])
+  @@index([className])
+  @@index([studentId])
+}
+
+// -----------------------------------------------------------------
+// 6. Learning Activity Attempts (Authoritative Persisted Records)
+// -----------------------------------------------------------------
+model ActivityAttempt {
+  id               String         @id
+  studentId        String
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject          String
+  topic            String
+  gradeLevel       String
+  activityType     String         @default("quiz") // 'quiz' | 'game' | 'coding' | 'worksheet'
+  totalQuestions   Int            @default(1)
+  correctAnswers   Int            @default(0)
+  score            Int            @default(0)
+  hintsUsed        Int            @default(0)
+  timeSpentSeconds Int            @default(30)
+  timestamp        DateTime       @default(now())
+  isDemoData       Boolean        @default(false)
+  createdAt        DateTime       @default(now())
+
+  @@index([studentId, subject, topic])
+  @@index([studentId, timestamp])
+  @@index([topic])
+}
+
+// -----------------------------------------------------------------
+// 7. Topic Mastery Snapshots (Historical & High-Performance Cache)
+// -----------------------------------------------------------------
+model TopicMasterySnapshot {
+  id               String         @id @default(cuid())
+  studentId        String
+  student          StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  subject          String
+  topic            String
+  gradeLevel       String
+  masteryScore     Int
+  masteryLevel     String         // 'novice' | 'developing' | 'proficient' | 'mastered'
+  attemptsCount    Int
+  recentAccuracy   Float
+  lifetimeAccuracy Float
+  avgHints         Float
+  consistencyBonus Boolean        @default(false)
+  calculatedAt     DateTime       @default(now())
+
+  @@index([studentId, subject, topic])
+  @@index([calculatedAt])
+}
+
+// -----------------------------------------------------------------
+// 8. Security Audit Events (Admin Operations & Sensitive Access)
+// -----------------------------------------------------------------
+model AuditEvent {
+  id          String    @id @default(cuid())
+  actorUserId String?
+  actorUser   User?     @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  actorRole   String
+  action      String    // 'USER_LOGIN' | 'STUDENT_RECORD_ACCESS' | 'ADMIN_ACTION' | etc.
+  resource    String
+  details     String    // JSON stringified metadata
+  ipAddress   String?
+  userAgent   String?
+  timestamp   DateTime  @default(now())
+
+  @@index([actorUserId])
+  @@index([action])
+  @@index([timestamp])
+}
+
+// -----------------------------------------------------------------
+// 9. Authentication Sessions (HTTP-Only Cookie Invalidation & Expiry)
+// -----------------------------------------------------------------
+model Session {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  ipAddress String?
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+  @@index([tokenHash])
+  @@index([expiresAt])
+}
+
+// -----------------------------------------------------------------
+// 10. Parental Consent Records (COPPA Compliance Documentation)
+// -----------------------------------------------------------------
+model ParentalConsent {
+  id           String         @id @default(cuid())
+  parentUserId String
+  parentUser   User           @relation(fields: [parentUserId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      StudentProfile @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  consentType  String         @default("COPPA_EDUCATIONAL_DATA")
+  ipAddress    String?
+  verifiedAt   DateTime       @default(now())
+  status       String         @default("VERIFIED") // 'PENDING' | 'VERIFIED' | 'REVOKED'
+  createdAt    DateTime       @default(now())
+
+  @@index([parentUserId])
+  @@index([studentId])
+}
+
+// -----------------------------------------------------------------
+// 11. Curriculum Boards & Governance
+// -----------------------------------------------------------------
+model CurriculumBoard {
+  id          String              @id @default(cuid())
+  code        String              @unique // 'CBSE' | 'NCERT' | 'EYFS'
+  name        String              // 'Central Board of Secondary Education', etc.
+  country     String              @default("IN")
+  description String
+  versions    CurriculumVersion[]
+  subjects    CurriculumSubject[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@index([code])
+}
+
+// -----------------------------------------------------------------
+// 12. Curriculum Versions & Framework Years
+// -----------------------------------------------------------------
+model CurriculumVersion {
+  id           String              @id @default(cuid())
+  boardId      String
+  board        CurriculumBoard     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  versionCode  String              // e.g. "NEP-2020-NCF-2023"
+  title        String
+  academicYear String              @default("2026-2027")
+  isCurrent    Boolean             @default(true)
+  chapters     CurriculumChapter[]
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+
+  @@unique([boardId, versionCode])
+  @@index([boardId])
+}
+
+// -----------------------------------------------------------------
+// 13. Curriculum Subjects (Pre-K to Grade 12)
+// -----------------------------------------------------------------
+model CurriculumSubject {
+  id          String              @id @default(cuid())
+  boardId     String
+  board       CurriculumBoard     @relation(fields: [boardId], references: [id], onDelete: Cascade)
+  code        String              // 'math' | 'science' | 'english' | 'coding' | 'typing'
+  name        String              // 'Mathematics', 'Science Lab', etc.
+  gradeLevel  String              // 'pre-k' | 'kindergarten' | 'grade-1' .. 'grade-12'
+  icon        String              @default("📚")
+  color       String              @default("indigo")
+  stream      String?             // 'general' | 'science' | 'commerce' | 'humanities'
+  chapters    CurriculumChapter[]
+  createdAt   DateTime            @default(now())
+  updatedAt   DateTime            @updatedAt
+
+  @@unique([boardId, gradeLevel, code])
+  @@index([gradeLevel])
+  @@index([code])
+}
+
+// -----------------------------------------------------------------
+// 14. Curriculum Units & Chapters (Textbook Provenance)
+// -----------------------------------------------------------------
+model CurriculumChapter {
+  id                String            @id @default(cuid())
+  versionId         String
+  version           CurriculumVersion @relation(fields: [versionId], references: [id], onDelete: Cascade)
+  subjectId         String
+  subject           CurriculumSubject @relation(fields: [subjectId], references: [id], onDelete: Cascade)
+  chapterNumber     Int
+  title             String
+  description       String
+  officialReference String?           // e.g. "NCERT Class 3 Math-Magic Chapter 4: Parts and Wholes"
+  sourceProvenance  String            @default("VERIFIED_NCERT") // 'VERIFIED_NCERT' | 'LUMINA_SUPPLEMENTARY' | 'EYFS_FRAMEWORK' | 'TELANGANA_SCERT' | 'CISCE_OFFICIAL'
+  officialSourceUrl String?           // Official board syllabus/textbook portal URL
+  syllabusVersion   String?           // e.g. "TS-SCERT-2024-25", "CISCE-ICSE-2025-26", "NCF-SE-2024"
+  verificationStatus String           @default("OFFICIALLY_VERIFIED") // 'OFFICIALLY_VERIFIED' | 'PENDING_VERIFICATION' | 'CURRICULUM_GAP'
+  missingContent    String?           // Specific notes on any pending topics or syllabus gaps
+  lessons           CurriculumLesson[]
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  @@index([subjectId])
+  @@index([versionId])
+  @@index([verificationStatus])
+}
+
+// -----------------------------------------------------------------
+// 15. Curriculum Lessons & Adaptive Modules
+// -----------------------------------------------------------------
+model CurriculumLesson {
+  id                String                  @id // Stable slug ID, e.g. "cbse-g3-math-ch4-fractions"
+  chapterId         String
+  chapter           CurriculumChapter       @relation(fields: [chapterId], references: [id], onDelete: Cascade)
+  orderIndex        Int                     @default(1)
+  title             String
+  description       String
+  lessonContent     String?                 // Rich pedagogical explanation and examples
+  contentType       String                  @default("interactive_lesson") // 'interactive_lesson' | 'quiz' | 'rhyme' | 'game' | 'worksheet'
+  gameId            String?                 // e.g. 'math-core', 'reading-fluency'
+  difficulty        String                  @default("explorer") // 'explorer' | 'adventurer' | 'champion'
+  durationMinutes   Int                     @default(15)
+  prerequisites     String                  @default("[]") // JSON string of prerequisite lesson IDs
+  publicationStatus String                  @default("PUBLISHED") // 'PUBLISHED' | 'DRAFT'
+  learningOutcomes  String                  @default("[]") // JSON string of outcomes
+  practiceQuestions   String                @default("[]") // JSON string of practice questions with hints & explanations
+  assessmentQuestions String                @default("[]") // JSON string of assessment questions with answer validation
+  objectives        CurriculumObjective[]
+  progressRecords   StudentLessonProgress[]
+  createdAt         DateTime                @default(now())
+  updatedAt         DateTime                @updatedAt
+
+  @@index([chapterId])
+  @@index([publicationStatus])
+}
+
+// -----------------------------------------------------------------
+// 16. Granular Learning Objectives (Bloom's Taxonomy)
+// -----------------------------------------------------------------
+model CurriculumObjective {
+  id          String           @id @default(cuid())
+  lessonId    String
+  lesson      CurriculumLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  code        String           // e.g. "LO-MATH-G3-4.1"
+  bloomLevel  String           @default("understand") // 'remember' | 'understand' | 'apply' | 'analyze'
+  description String
+  createdAt   DateTime         @default(now())
+
+  @@index([lessonId])
+}
+
+// -----------------------------------------------------------------
+// 17. Student Lesson Progress (Relational Completion Records)
+// -----------------------------------------------------------------
+model StudentLessonProgress {
+  id               String           @id @default(cuid())
+  studentId        String
+  student          StudentProfile   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  lessonId         String
+  lesson           CurriculumLesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  status           String           @default("NOT_STARTED") // 'NOT_STARTED' | 'IN_PROGRESS' | 'COMPLETED'
+  score            Int              @default(0)
+  attemptsCount    Int              @default(0)
+  timeSpentSeconds Int              @default(0)
+  lastAttemptedAt  DateTime         @default(now())
+  completedAt      DateTime?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+
+  @@unique([studentId, lessonId])
+  @@index([studentId])
+  @@index([lessonId])
+  @@index([status])
+}

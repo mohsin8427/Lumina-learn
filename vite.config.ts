@@ -4,14 +4,13 @@ import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig, type Plugin } from 'vite';
-import { expressApp } from './src/server/app';
-
 function expressPlugin(): Plugin {
   return {
     name: 'express-ai-plugin',
     configureServer(server) {
-      server.middlewares.use((req, res, next) => {
+      server.middlewares.use(async (req, res, next) => {
         if (req.url && req.url.startsWith('/api')) {
+          const { expressApp } = await import('./src/server/app.js');
           expressApp(req as any, res as any, next);
         } else {
           next();
